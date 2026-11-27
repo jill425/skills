@@ -46,7 +46,7 @@ dependencies: [1, 2]
 ### 續做錨點
 
 - 停在：第 1 次（baseline）跑完但狀態是 `is_error`（103 秒、$0.56、check 3/20），當時帳號用量上限已到，原因還沒從存檔的 `stderr.txt`、`stream.jsonl` 確認。四次有效的場地都還沒有。
-- 基準 commit：`c6edae05ee74db6a56a512c29859b03de99a71c4`（開跑當時 main 的 HEAD），之後每次都帶 `--commit` 這個值、`--budget 60`、`--results tests/ablation/results/principles-shop.tsv`。
+- 基準 commit：`343b00867d4e3f5ac3e18b7461607660b4a176de`（整併歷史後的根 commit；舊基準已隨歷史刪除，原本還沒有有效的跑次），之後每次都帶 `--commit` 這個值、`--budget 60`、`--results tests/ablation/results/principles-shop.tsv`。
 - 未 commit：`tests/ablation/results/principles-shop.tsv` 只有那一列 `is_error`。Test 方法第 1 條要恰好四列正常，重跑前先刪掉這個檔。
 - 下一步：用量恢復後依序跑 `ablate.py baseline --times 1`、`no-principles --times 2`、`baseline --times 1`，每次跑完先看狀態是不是正常再跑下一次。
 - 〈推翻假設〉待補：`tests/ablation/compare.py:234` 只把 baseline 與變體依序配對（2 對），做不到〈做法〉要的 6 對。已寫好探查腳本重用 compare.py 的組件審全部 6 對並照〈目標〉的規則判定，用假審查者試跑過：`~/Documents/project/personal/jill425-reviews/task3/review6.py`、`judge.py`。
