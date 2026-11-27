@@ -4,7 +4,7 @@
 
 ## 先知道
 
-- **工作目錄就是線上版本**：marketplace 以 directory 指向這個 repo，本機每個專案用的都是這裡目前 checkout 的檔案，連未 commit 的改動也算。改 skill、契約、hook 時在 `git worktree` 裡做，不要在這裡切分支或留半成品。
+- **改動要發布才生效**：本機從 GitHub marketplace（`jill425/skills`）安裝，用的是安裝時的 cache 副本，不是這裡的工作目錄。發布步驟：commit 並 push 到 `main`，跑 `claude plugin marketplace update jill425` 與 `claude plugin update jill425@jill425`，再 `/reload-plugins` 或重開 session。update 回報已是最新時，先調高 `.claude-plugin/plugin.json` 的 `version` 再推。
 - 用詞照 `GLOSSARY.md`；改不掉、日後看起來奇怪的設計決定記在 `docs/adr/`。
 - task 單用 local-files 後端，在 `tasks/`。commit 格式照 `contract/task-contract.md`〈git commit〉。
 
