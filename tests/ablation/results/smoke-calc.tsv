@@ -1,0 +1,3 @@
+variant	run	commit	site	claude_version	main_model	models	status	check_pass	check_total	cost_usd	duration_s	num_turns	verify_rounds	lines	archive
+baseline	1	8d9ae2f7e5ad5cb97537338e975c2e725896daa0	calc	2.1.311 (Claude Code)	claude-sonnet-5-5	claude-fable-5-1,claude-opus-5-5,claude-sonnet-5-5	正常	23	24	3.307775400000001	555	14	2	17	~/.cache/jill425-ablation/baseline-20261116T173211-1
+no-principles	1	8d9ae2f7e5ad5cb97537338e975c2e725896daa0	calc	2.1.311 (Claude Code)	claude-sonnet-5-5	claude-fable-5-1,claude-opus-5-5,claude-sonnet-5-5	正常	24	24	3.2230092000000004	497	14	2	17	~/.cache/jill425-ablation/no-principles-20261116T174711-1

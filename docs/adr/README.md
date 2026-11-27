@@ -1,0 +1,15 @@
+# 設計決定
+
+改不掉、沒有背景會覺得奇怪、而且真的有取捨的決定，一個檔一個。格式：狀態、背景、決定、取捨。被取代時不刪，狀態改成「被 NNNN 取代」，再開新檔。
+
+理由在 repo 裡找不到出處的，寫「理由待作者確認」，不要補一個聽起來合理的理由。
+
+| 編號 | 決定 | 狀態 |
+|---|---|---|
+| [0001](0001-different-model-checkers.md) | 檢查的一方用跟執行者不同的模型 | 採用 |
+| [0002](0002-dispatch-watchers-directly.md) | 計畫審查直接派 task-watcher，不叫用 plan-review skill | 採用 |
+| [0003](0003-reverse-verify-tests.md) | 用拿掉實作的反向驗證判斷測試有沒有鑑別力 | 採用 |
+| [0004](0004-local-registry.md) | 後端登記表只存在本機 | 採用 |
+| [0005](0005-subagent-depth-limit.md) | subagent 層數限制寫在契約裡 | 採用 |
+| [0006](0006-file-line-in-tickets.md) | 單上寫實際讀過的檔案路徑 | 採用 |
+| [0007](0007-guard-hook-ask.md) | 破壞性操作用 PreToolUse hook 回 ask | 採用 |
