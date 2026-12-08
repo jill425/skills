@@ -3,13 +3,14 @@
 
 用法：
   verify-tdd.py --id 12                    # local-files：基底＝第一個 `#12 ` commit 的 parent
-  verify-tdd.py --base develop             # issue 後端：基底＝與整合分支的 merge-base
+  verify-tdd.py --base origin/develop      # issue 後端：基底＝與整合分支的 merge-base（給遠端追蹤分支，本機的常落後）
   選項：--repo DIR  --workdir DIR  --copy PATH（可重複，未進版控但測試要用的檔）
         --runner "uv run pytest"（預設）
 
 exit code：0 通過／1 未過／2 通過但有項目需人工看／3 無法驗證（環境）
 拿掉實作後測試無法收集時（新模組、新函式被 import），改用 stub 再驗一次：實作檔放回，
 只把這張單新增或改過的函式本體換成 `return None`。
+參數化測試逐個參數看：拿掉實作後只有部分參數斷言失敗時，列出照樣過的參數請人工看。
 v1 只支援 pytest；「新增的測試」以 `def test_*` 名稱比對基底版本，既有測試改了斷言不在檢查範圍。
 """
 import argparse
@@ -29,6 +30,9 @@ TEST_SIDE = re.compile(r"(^|/)(tests?|testing)/|(^|/)conftest\.py$|(^|/)test_[^/
 TEST_FILE = re.compile(r"(^|/)test_[^/]*\.py$|_test\.py$")
 
 PASS, FAIL, MANUAL, UNVERIFIABLE = 0, 1, 2, 3
+ANY_GREEN_FIRST = ("passed", "skipped", "error", "failure")
+ANY_RED_FIRST = ("failure", "error", "passed", "skipped")
+SURVIVED = "⚠ 參數 "
 
 
 def git(repo, *args, check=True):
@@ -48,6 +52,21 @@ def resolve_base(repo, task_id, base_ref, head):
     for sha in commits:
         touched.update(git(repo, "show", "--name-only", "--format=", sha).split())
     return git(repo, "rev-parse", f"{commits[0]}^").strip(), touched
+
+
+def stale_base(repo, base_ref, head):
+    """本機分支落後 origin 的同名分支、而且因此算出較舊的基底時，回傳要印的訊息；否則回傳 None。"""
+    local_ref, remote = f"refs/heads/{base_ref}", f"origin/{base_ref}"
+    for ref in (local_ref, f"refs/remotes/{remote}"):
+        if subprocess.run(["git", "-C", str(repo), "rev-parse", "--verify", "--quiet", ref], capture_output=True).returncode:
+            return None
+    stale, fresh = (git(repo, "merge-base", ref, head).strip() for ref in (local_ref, f"refs/remotes/{remote}"))
+    older = subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", stale, fresh]).returncode == 0
+    if stale == fresh or not older:
+        return None
+    behind = git(repo, "rev-list", "--count", f"{local_ref}..refs/remotes/{remote}").strip()
+    return (f"✗ 本機的 `{base_ref}` 落後 `{remote}` {behind} 個 commit，算出的基底會把別張單的改動也當成這張單的拿掉。"
+            f"改用 `--base {remote}`。")
 
 
 def changed_files(repo, base, head, touched):
@@ -74,7 +93,7 @@ def run_pytest(runner, wt, files, xml_path):
 
 
 def parse_junit(xml_path):
-    """回傳 ({(module, name): outcome}, {壞掉無法收集的 module})。"""
+    """回傳 ({(module, 含參數 id 的 name): outcome}, {壞掉無法收集的 module})。"""
     results, broken = {}, set()
     if not Path(xml_path).exists():
         return results, broken
@@ -86,20 +105,23 @@ def parse_junit(xml_path):
             continue
         outcome = "failure" if "failure" in kinds else "error" if "error" in kinds else \
                   "skipped" if "skipped" in kinds else "passed"
-        results[(cls, name.split("[")[0])] = outcome
+        results[(cls, name)] = outcome
     return results, broken
 
 
-def outcome_for(results, broken, module, name):
+def hits_for(results, module, name):
+    """這個測試函式的每個案例（參數化時一個參數一筆）：[(含參數 id 的 name, outcome)]。"""
+    return [(n, o) for (cls, n), o in results.items()
+            if n.split("[")[0] == name and (cls == module or cls.startswith(module + "."))]
+
+
+def outcome_for(results, broken, module, name, order=ANY_GREEN_FIRST):
     if module in broken:
         return "collect-error"
-    hits = [o for (cls, n), o in results.items() if n == name and (cls == module or cls.startswith(module + "."))]
+    hits = [o for _, o in hits_for(results, module, name)]
     if not hits:
         return "missing"
-    for worst in ("passed", "skipped", "error", "failure"):
-        if worst in hits:
-            return worst
-    return hits[0]
+    return next((o for o in order if o in hits), hits[0])
 
 
 def import_leak(runner, wt, repo):
@@ -170,7 +192,7 @@ def judge_stubbed(rows, stubbed):
     out, levels = [], {PASS}
     for path, name, r, h, verdict in rows:
         level = FAIL if verdict.startswith("✗") else PASS if verdict == "✓" else MANUAL
-        if level == MANUAL:
+        if level == MANUAL and not verdict.startswith(SURVIVED):
             s = outcome_for(*stubbed, module_of(path), name)
             r = f"{r}；stub：{s}"
             if s == "failure":
@@ -187,12 +209,17 @@ def judge(new_tests, head, reverted):
     for path, names in new_tests.items():
         mod = module_of(path)
         for name in names:
-            h = outcome_for(*head, mod, name)
+            h = outcome_for(*head, mod, name, ANY_RED_FIRST)
             r = outcome_for(*reverted, mod, name)
+            cases = hits_for(reverted[0], mod, name)
+            survived = sorted(n for n, o in cases if o == "passed")
             if h != "passed":
                 verdict, level = f"✗ 有實作卻沒綠（{h}）", FAIL
             elif r == "failure":
                 verdict, level = "✓", PASS
+            elif r == "passed" and any(o == "failure" for _, o in cases) and all("[" in n for n in survived):
+                r = "部分 failure"
+                verdict, level = f"{SURVIVED}{'、'.join(survived)} 拿掉實作照樣過，其餘參數斷言失敗；請人工看這些參數釘的是不是既有行為", MANUAL
             elif r == "passed":
                 verdict, level = "✗ 拿掉實作照樣過：測試沒鑑別力", FAIL
             elif r == "collect-error":
@@ -217,6 +244,9 @@ def copy_untracked(repo, wt, extra):
 
 def verify(args, repo, workdir):
     head_sha = git(repo, "rev-parse", args.head).strip()
+    if args.base and (warning := stale_base(repo, args.base, head_sha)):
+        print(warning)
+        return UNVERIFIABLE
     base, touched = resolve_base(repo, args.id, args.base, head_sha)
     changes = changed_files(repo, base, head_sha, touched)
     tests = [p for s, p in changes if s != "D" and TEST_FILE.search(p)]
