@@ -66,7 +66,7 @@ glab issue note <iid> -R <task 位置> -m "## 驗收結果
 
 ## 5. 完成是什麼動作
 
-驗收全條通過時，驗收者追加標明「完成」的驗收結果 comment。設定自動 merge 時（見契約〈生命週期〉），pipeline 全綠後用 `glab mr merge <mr_iid> --squash --yes`；有衝突或 pipeline 紅燈時不 merge，記在單上並當作卡住。
+驗收全條通過時，驗收者追加標明「完成」的驗收結果 comment。設定自動 merge 時（見契約〈生命週期〉），pipeline 全綠後照專案既有的方式 merge：看最近一個已 merge 的 MR 的 `squash`（`glab api 'projects/:id/merge_requests?state=merged&target_branch=<整合分支>&per_page=1'`），是 `true` 或還沒有前例時用 `glab mr merge <mr_iid> --squash --yes`，是 `false` 時用 `glab mr merge <mr_iid> --yes`；有衝突或 pipeline 紅燈時不 merge，記在單上並當作卡住。
 
 **相依的前一張已完成、但 MR 還沒 merge**：新分支從前一張的分支切出，MR 目標設為前一張的分支（`-b <前一張的分支>`）；前一張 merge 後，把目標改回整合分支：`glab mr update <mr_iid> --target-branch <整合分支>`。
 
@@ -84,6 +84,6 @@ glab issue note <iid> -R <task 位置> -m "## 驗收結果
 
   Closes #<iid>" --yes
   ```
-  **MR 標題帶編號是 squash 後 commit 帶得到編號的唯一保證**：GitLab squash 的預設訊息取自 MR 標題，標題漏了編號，整合分支上留下的那顆 squash commit 就追不回 issue。
+  **MR 標題帶編號是 squash 後 commit 帶得到編號的唯一保證**：GitLab squash 的預設訊息取自 MR 標題，標題漏了編號，整合分支上留下的那顆 squash commit 就追不回 issue。用 merge commit 的專案靠每個 commit 的 `#<iid>` 前綴追溯。
   **`-b` 不可省**：沒帶目標分支時 `glab` 用 repo 的**預設分支**，而那未必是實際的整合分支（常見情況：預設分支是 `main`、整合分支是 `develop`）。不確定就看既有 MR 的方向：`glab mr list --merged -P 3`。開錯的補救：`glab mr update <mr_iid> --target-branch <整合分支>`。
 - 相依關係走 GitLab 的 related issues（`--linked-issues`），不自訂欄位。
