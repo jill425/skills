@@ -12,7 +12,7 @@ gh issue view <n> -R <task 位置>                      # 讀一張的全文
 gh issue view <n> -R <task 位置> --comments           # 連執行備註／驗收結果一起讀
 ```
 
-讀一張時一律帶 `--comments`——現況只可能在 comment 裡（執行備註／驗收結果），body 是唯讀的原始規劃。**沒有 comment 不代表沒進度**：做到哪了看分支與 PR（§4），改了什麼看 diff。
+讀一張時一律帶 `--comments`：body 是現行的規劃，執行備註與驗收結果在 comment。**沒有 comment 不代表沒進度**：做到哪了看分支與 PR（§4），改了什麼看 diff。
 
 ## 2. 怎麼開新單
 
@@ -26,7 +26,7 @@ gh issue create -R <task 位置> --title "<動詞開頭的標題>" --body-file <
 - body 就是契約的四段，不加 frontmatter；編號由 GitHub 給，不自訂。
 - 相依關係寫在 issue 的 sub-issue／關聯，或在 body 最後一行寫 `Depends on #<n>`（只記真正的前置）。
 
-**issue body 建立後唯讀**：執行與驗收的產出一律追加 comment。覆寫 body 會蓋掉原始規劃，讓驗收失去對照基準。
+**body 是現行的規劃**：執行與驗收的產出一律追加 comment。只有 `jill425:task-plan`〈修改既有單〉改 body：`gh issue edit <n> -R <task 位置> --body-file <scratchpad>/issue-body.md`，同時追加一則 `## 規劃更新`（契約〈執行期產出〉）。這一則是驗收的對照依據（`../../docs/adr/0008-editable-issue-body.md`）。
 
 ## 3. 執行期產出寫哪
 
@@ -39,6 +39,7 @@ gh issue comment <n> -R <task 位置> --body-file <scratchpad>/result.md
 | 類別 | 標題 |
 |------|------|
 | 執行備註 | `## 執行備註`（續做錨點用 `## 執行備註：續做錨點`，最新一則為準；目標單的處理紀錄用 `## 執行備註：處理紀錄`，每次一則） |
+| 規劃更新 | `## 規劃更新`，每次改 body 一則 |
 | 結論 | `## 結論`（調查、效能、原型單），最新一則為準 |
 | 驗收結果 | `## 驗收結果` |
 

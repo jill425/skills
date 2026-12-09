@@ -13,3 +13,4 @@
 | [0005](0005-subagent-depth-limit.md) | subagent 層數限制寫在契約裡 | 採用 |
 | [0006](0006-file-line-in-tickets.md) | 單上寫實際讀過的檔案路徑 | 採用 |
 | [0007](0007-guard-hook-ask.md) | 破壞性操作用 PreToolUse hook 回 ask | 採用 |
+| [0008](0008-editable-issue-body.md) | issue 後端的 body 可以改，改的時候留規劃更新 | 採用 |

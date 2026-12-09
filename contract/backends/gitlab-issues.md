@@ -9,10 +9,10 @@ task 單是 **GitLab repo 的 issue**，一律用 `glab` 存取。格式與規�
 ```bash
 glab issue list -R <task 位置>                    # 列出待辦
 glab issue view <iid> -R <task 位置>              # 讀一張的全文
-glab issue view <iid> -R <task 位置> --comments   # 連執行備註／驗收結果一起讀
+glab issue view <iid> -R <task 位置> --comments -P 100   # 連執行備註／驗收結果一起讀
 ```
 
-讀一張時一律帶 `--comments`——現況只可能在 comment 裡（執行備註／驗收結果），body 是唯讀的原始規劃。**沒有 comment 不代表沒進度**：做到哪了看分支與 MR（§4），改了什麼看 diff。
+讀一張時一律帶 `--comments -P 100`：body 是現行的規劃，執行備註與驗收結果在 comment。`-P` 預設每頁 20 則、系統留言也算，不帶會漏掉長單後面的留言；超過 100 則用 `glab api "projects/:id/issues/<iid>/notes?per_page=100&sort=asc"` 翻頁讀完。**沒有 comment 不代表沒進度**：做到哪了看分支與 MR（§4），改了什麼看 diff。
 
 ## 2. 怎麼開新單
 
@@ -28,7 +28,7 @@ glab issue create -R <task 位置> -t "<動詞開頭的標題>" --description-fi
 - 目標單（契約 `../ticket-kinds.md`〈目標〉）的標題前綴「目標：」，例如 `目標：讓測試保持全綠`；其他單的標題不用這個前綴。
 - body 就是契約的四段，不加 frontmatter；編號由 GitLab 給（iid），不自訂。
 
-**issue body 建立後唯讀**：執行與驗收的產出一律追加 comment。覆寫 body 會蓋掉原始規劃，讓驗收失去對照基準。
+**body 是現行的規劃**：執行與驗收的產出一律追加 comment。只有 `jill425:task-plan`〈修改既有單〉改 body：`glab issue update <iid> -R <task 位置> --description-file <scratchpad>/issue-body.md`，同時追加一則 `## 規劃更新`（契約〈執行期產出〉）。body 改了就看不到舊版，這一則是驗收的對照依據（`../../docs/adr/0008-editable-issue-body.md`）。
 
 ## 3. 執行期產出寫哪
 
@@ -42,6 +42,7 @@ glab issue note <iid> -R <task 位置> -m "## 驗收結果
 | 類別 | 標題 |
 |------|------|
 | 執行備註 | `## 執行備註`（續做錨點用 `## 執行備註：續做錨點`，最新一則為準；目標單的處理紀錄用 `## 執行備註：處理紀錄`，每次一則） |
+| 規劃更新 | `## 規劃更新`，每次改 body 一則 |
 | 結論 | `## 結論`（調查、效能、原型單），最新一則為準 |
 | 驗收結果 | `## 驗收結果` |
 
