@@ -1,6 +1,6 @@
 ---
 name: task-dev
-description: 開發一張 task 單到完成：使用者要做、繼續或修正某張單時使用；`jill425:task-multi-run` 派出的 subagent 也照它做。
+description: 開發一張 task 單到完成：使用者要做、繼續或修正重做某張單時使用；`jill425:task-multi-run` 派出的 subagent 也照它做。
 ---
 
 # jill425:task-dev — 把一張單做到完成
