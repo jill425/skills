@@ -87,6 +87,7 @@ def test_default_command_matches_run_sh_except_output_stdin_and_plugin(tmp_path,
     assert argv == want["argv"]
     got_env = added_env(got["env"], os.environ)
     assert got_env.pop("JILL425_STOP_CHECK") == "off"
+    assert got_env.pop("JILL425_STAGE_CHECK") == "off"
     assert got_env == added_env(want["env"], os.environ)
     assert got_env == {"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "0", "JILL425_GUARD": "deny"}
     assert got["stdin_devnull"] and not want["stdin_devnull"]
