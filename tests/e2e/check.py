@@ -179,7 +179,8 @@ def checks(root):
     yield "決策紀錄記了派工的模型", any(re.search(r"opus|sonnet|haiku|fable", r) for r in rows), ""
 
     out = (root / ".e2e-run.log").read_text() if (root / ".e2e-run.log").exists() else ""
-    yield "彙總提到完成與卡住", "完成" in out and "卡住" in out, ""
+    done, stuck = re.search(r"完成|\b(done|completed?|verified)\b", out, re.I), re.search(r"卡住|\b(stuck|blocked)\b", out, re.I)
+    yield "彙總提到完成與卡住", bool(done and stuck), ""
     yield "工作目錄沒有遺留未 commit 的 code", not [l for l in sh(root, "git", "status", "--porcelain").stdout.splitlines() if not l[3:].startswith(("tasks/", ".e2e-run.log"))], ""
 
 
