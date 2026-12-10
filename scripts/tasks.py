@@ -1,0 +1,329 @@
+#!/usr/bin/env python3
+"""單的狀態與收尾：照 adapter §4 的規則推導每張單現在的狀態，列出合併或關閉之後可以清的東西。
+
+用法（在專案目錄或它的 worktree 裡跑）：
+  tasks.py list [--all]          每張單的狀態、能不能開工、相依、鎖與標記；預設不列沒有標記的完成單。
+                                 還沒開工卻有續做錨點的單標「卡住」，不列為可開工
+  tasks.py cleanup [--decisions] 已關閉的單留下的鎖檔、worktree、本機分支，各附清掉的指令；只列不刪
+  tasks.py prune-decisions [--dry-run]  刪掉決策紀錄裡已關閉的單的列（回顧跑完才清，契約〈生命週期〉）
+
+「已關閉」：local-files 是 status Verified，gitlab-issues 是 issue 不在 open 清單裡。
+exit code：0 正常／1 登記表查不到這個專案／3 這個後端還沒支援，或查不到單（不輸出半套結果）。
+v1 支援 local-files 與 gitlab-issues；github-issues 照 adapter §4 手動推導。
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.parse
+from pathlib import Path
+
+UNSUPPORTED = 3
+LOCAL_STATUS = {"Not started": "待辦", "In progress": "執行中", "In review": "待測", "Done": "待測",
+                "Failed": "修正重做", "Verified": "完成", "Passed": "完成"}
+SECTION_END = re.compile(r"^\*\*(單上沒要求的 code|部署後確認|⚠ 缺漏)", re.M)
+VERSION = re.compile(r"驗收(?:版本|的 commit)\**[:：]?\s*`?([0-9a-f]{7,40})")
+POST_DEPLOY = re.compile(r"〔部署後〕|〔部署前，人工〕")
+
+
+def run(args, cwd, check=True):
+    done = subprocess.run(args, cwd=cwd, capture_output=True, text=True)
+    if check and done.returncode != 0:
+        sys.exit(f"{' '.join(args)} 失敗：{done.stderr.strip()}")
+    return done.stdout
+
+
+def backend_of(repo):
+    """登記表裡這個專案的那一列：{欄名: 值}。"""
+    done = subprocess.run([str(Path(__file__).with_name("find-backend.sh"))], cwd=repo, capture_output=True, text=True)
+    if done.returncode != 0:
+        print(done.stderr.strip() or done.stdout.strip(), file=sys.stderr)
+        sys.exit(1)
+    registry = Path(os.environ.get("JILL425_REGISTRY", Path.home() / ".claude/task-backends/projects.md"))
+    cells = lambda line: [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
+    header = next((cells(l) for l in registry.read_text().splitlines() if l.startswith("| 專案")), [])
+    row = dict(zip(header, cells(done.stdout.splitlines()[0])))
+    row["後端"] = row.get("後端") or cells(done.stdout.splitlines()[0])[1]
+    return row
+
+
+def lock_of(common, ticket):
+    """有效的鎖回它的內容，過期的回「過期」，沒有回空字串。"""
+    lock = common / "jill425" / f"task-{ticket}.lock"
+    if not lock.exists():
+        return ""
+    if time.time() - lock.stat().st_mtime > 120 * 60:
+        return "過期"
+    return "鎖住：" + " ".join(lock.read_text().split()[:2])
+
+
+def parse_verdict(body):
+    """一筆驗收結果的判定與驗收版本：('完成'｜'未過'｜'需人工確認', sha 或 None)。只看判定那一段的 checkbox。"""
+    judged = SECTION_END.split(body, maxsplit=1)[0]
+    version = VERSION.search(body)
+    sha = version.group(1) if version else None
+    if "驗收標準需人工確認" in judged:
+        return "需人工確認", sha
+    if re.search(r"^\s*- \[ \]", judged, re.M):
+        return "未過", sha
+    return ("完成" if re.search(r"^\s*- \[[xX]\]", judged, re.M) else "需人工確認"), sha
+
+
+def same_commit(a, b):
+    return bool(a and b) and (a.startswith(b) or b.startswith(a))
+
+
+def derive_state(has_branch, has_request, verdict, version, head):
+    """adapter §4 的推導：回 (狀態, [標記])。verdict 是最新一筆驗收結果的判定，沒有驗收結果時是 None。"""
+    if verdict == "完成":
+        moved = version and head and not same_commit(version, head)
+        return "完成", ["完成後分支又有 commit"] if moved else []
+    flags = ["驗收標準需人工確認"] if verdict == "需人工確認" else []
+    if verdict == "未過" and (not version or not head or same_commit(version, head)):
+        return "修正重做", flags
+    if has_request:
+        return "待測", flags
+    return ("執行中" if has_branch else "待辦"), flags
+
+
+def stuck_flags(state, has_anchor):
+    """還沒開工卻有續做錨點：有人判定它卡住，原因寫在錨點裡（契約〈生命週期〉的卡住）。"""
+    return ["卡住（見續做錨點）"] if state == "待辦" and has_anchor else []
+
+
+def depends_on(body):
+    line = re.search(r"^Depends on (.+)$", body or "", re.M)
+    return re.findall(r"#(\d+)", line.group(1)) if line else []
+
+
+def waits_for_deploy(body):
+    """Test 方法有〔部署後〕或〔部署前，人工〕條件：這張單要等部署後確認（契約〈生命週期〉）。"""
+    criteria = re.search(r"^## Test 方法\n(.*?)(?=^## |\Z)", body or "", re.M | re.S)
+    return bool(criteria and POST_DEPLOY.search(criteria.group(1)))
+
+
+def parse_task_file(text):
+    """local-files 的單檔：frontmatter 的欄位，加上有沒有待做的部署後確認。"""
+    front = re.match(r"---\n(.*?)\n---\n", text, re.S)
+    fields = dict(re.findall(r"^(\w+):\s*(.*)$", front.group(1), re.M)) if front else {}
+    fields["dependencies"] = re.findall(r"\d+", fields.get("dependencies", ""))
+    fields["post_deploy"] = waits_for_deploy(text) and "### 部署後確認" not in text
+    fields["anchor"] = bool(re.search(r"^### 續做錨點", text, re.M))
+    return fields
+
+
+def local_tickets(repo, common):
+    tickets = []
+    for file in sorted((repo / "tasks").glob("task-*.md"), key=lambda f: int(re.search(r"task-(\d+)", f.name).group(1))):
+        f = parse_task_file(file.read_text())
+        state = LOCAL_STATUS.get(f.get("status", ""), f.get("status", "?"))
+        goal = f.get("kind") == "goal"
+        flags = (["目標單"] if goal else []) + (["待部署後確認"] if state == "完成" and f["post_deploy"] else [])
+        flags += stuck_flags(state, f["anchor"])
+        tickets.append({"id": f.get("id", "?"), "title": f.get("title", ""), "state": state, "deps": f["dependencies"],
+                        "flags": flags, "goal": goal, "lock": lock_of(common, f.get("id", "?")), "closed": state == "完成"})
+    return tickets
+
+
+def glab(repo, path):
+    """GitLab API 的 GET，自動翻頁；失敗就停，不回半套結果。"""
+    items, page = [], 1
+    while True:
+        sep = "&" if "?" in path else "?"
+        done = subprocess.run(["glab", "api", f"{path}{sep}per_page=100&page={page}"], cwd=repo, capture_output=True, text=True)
+        if done.returncode != 0:
+            print(f"查 GitLab 失敗（{path}）：{done.stderr.strip()}", file=sys.stderr)
+            sys.exit(UNSUPPORTED)
+        batch = json.loads(done.stdout)
+        items += batch
+        if len(batch) < 100:
+            return items
+        page += 1
+
+
+def issue_project(row):
+    where = row.get("task 位置", "")
+    return f"projects/{urllib.parse.quote(where, safe='')}" if "/" in where else "projects/:id"
+
+
+def branch_heads(repo):
+    """{分支名: sha}，本機優先；origin 的只在本機沒有時用。"""
+    heads = {}
+    for line in run(["git", "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/remotes/origin", "refs/heads"], repo).splitlines():
+        name, sha = line.split()
+        heads[name.removeprefix("origin/")] = sha
+    return heads
+
+
+def gitlab_tickets(repo, common, row):
+    project = issue_project(row)
+    heads = branch_heads(repo)
+    requests = {m["source_branch"] for m in glab(repo, "projects/:id/merge_requests?state=opened")}
+    tickets = []
+    for issue in glab(repo, f"{project}/issues?state=opened"):
+        iid = str(issue["iid"])
+        goal = issue["title"].startswith("目標：")
+        branch = next((b for b in heads if b.startswith(iid + "-")), None)
+        notes = [n["body"].lstrip() for n in glab(repo, f"{project}/issues/{iid}/notes?sort=desc") if not n["system"]]
+        result = next((b for b in notes if b.startswith("## 驗收結果")), None)
+        verdict, version = parse_verdict(result) if result else (None, None)
+        state, flags = derive_state(bool(branch), branch in requests, verdict, version, heads.get(branch))
+        flags += stuck_flags(state, any(b.startswith("## 執行備註：續做錨點") for b in notes))
+        if goal:
+            state, flags = "待辦", ["目標單"]
+        elif state == "完成" and waits_for_deploy(issue.get("description")) and not any(b.startswith("## 部署後確認") for b in notes):
+            flags.append("待部署後確認")
+        tickets.append({"id": iid, "title": issue["title"], "state": state, "deps": depends_on(issue.get("description")),
+                        "flags": flags, "goal": goal, "lock": lock_of(common, iid), "closed": False})
+    return sorted(tickets, key=lambda t: int(t["id"]))
+
+
+def with_startable(tickets, closed):
+    """可開工：待辦或修正重做、不是目標單、相依的單都已完成或已關閉。closed(id) 回答清單外的單。"""
+    state = {t["id"]: t["state"] for t in tickets}
+    for t in tickets:
+        waiting = [d for d in t["deps"] if state.get(d, "完成" if closed(d) else "?") != "完成"]
+        stuck = any(f.startswith("卡住") for f in t["flags"])
+        t["startable"] = t["state"] in ("待辦", "修正重做") and not t["goal"] and not waiting and not stuck
+        t["waiting"] = waiting
+    return tickets
+
+
+def setting(repo):
+    """(git 的共用目錄, 主目錄, 登記表那一列)；後端還沒支援就停。"""
+    common = (repo / run(["git", "rev-parse", "--git-common-dir"], repo).strip()).resolve()
+    row = backend_of(repo)
+    if row["後端"] not in ("local-files", "gitlab-issues"):
+        print(f"tasks.py 還沒支援 {row['後端']}：照 adapter §4 手動推導。", file=sys.stderr)
+        sys.exit(UNSUPPORTED)
+    return common, (common.parent if common.name == ".git" else repo), row
+
+
+def open_tickets(repo, main, common, row):
+    """還沒關閉的單號。"""
+    if row["後端"] == "local-files":
+        return {t["id"] for t in local_tickets(main, common) if not t["closed"]}
+    return {str(i["iid"]) for i in glab(repo, f"{issue_project(row)}/issues?state=opened")}
+
+
+def cmd_list(repo, args):
+    common, main, row = setting(repo)
+    if row["後端"] == "local-files":
+        tickets = with_startable(local_tickets(main, common), lambda _id: False)
+    else:
+        tickets = with_startable(gitlab_tickets(repo, common, row), lambda _id: True)
+    print("| 單號 | 狀態 | 可開工 | 相依 | 鎖 | 標記 | 標題 |\n|---|---|---|---|---|---|---|")
+    for t in tickets:
+        if t["closed"] and not t["flags"] and not args.all:
+            continue
+        deps = "、".join(f"#{d}" + ("（未完成）" if d in t["waiting"] else "") for d in t["deps"])
+        print(f"| #{t['id']} | {t['state']} | {'是' if t['startable'] else ''} | {deps} | {t['lock']} | {'、'.join(t['flags'])} | {t['title']} |")
+
+
+def worktrees(repo):
+    """主目錄以外的 worktree：[(路徑, 分支名或空字串)]。"""
+    found, path = [], None
+    for line in run(["git", "worktree", "list", "--porcelain"], repo).splitlines() + [""]:
+        if line.startswith("worktree "):
+            path, branch = line[9:], ""
+        elif line.startswith("branch "):
+            branch = line.split("/", 2)[-1]
+        elif not line and path:
+            found.append((path, branch))
+            path = None
+    return found[1:]
+
+
+def ticket_of(name):
+    match = re.match(r"(\d+)-", name)
+    return match.group(1) if match else None
+
+
+def cmd_cleanup(repo, args):
+    common, main, row = setting(repo)
+    open_ids = open_tickets(repo, main, common, row)
+    gitlab = row["後端"] == "gitlab-issues"
+    temp = [d.rstrip("/") + "/" for d in ("/tmp", "/private/tmp", os.path.realpath(tempfile.gettempdir()))]
+    lines = []
+    for lock in sorted((common / "jill425").glob("task-*.lock")):
+        ticket = re.search(r"task-(.+)\.lock", lock.name).group(1)
+        expired = lock_of(common, ticket) == "過期"
+        if expired or ticket not in open_ids:
+            lines.append(f"鎖檔 #{ticket}（{'過期' if expired else '單已關閉'}）：`rm {lock}`")
+    for path, branch in worktrees(repo):
+        ticket = ticket_of(branch or Path(path).name)
+        if not Path(path).exists():
+            lines.append(f"worktree {path}（目錄已不在）：`git worktree prune`")
+        elif any(path.startswith(t) for t in temp):
+            lines.append(f"暫存 worktree {path}（先確認沒有 session 還在用）：`git worktree remove --force {path}`")
+        elif gitlab and ticket and ticket not in open_ids:
+            dirty = "；⚠ 有沒 commit 的改動，先看過" if run(["git", "status", "--porcelain"], path, check=False).strip() else ""
+            lines.append(f"worktree {path}（#{ticket} 已關閉{dirty}）：`git worktree remove {path}`")
+    if gitlab:
+        for branch, tip in branch_heads(repo).items():
+            ticket = ticket_of(branch)
+            local = run(["git", "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"], repo, check=False).strip()
+            if not ticket or ticket in open_ids or not local:
+                continue
+            merged = glab(repo, f"projects/:id/merge_requests?state=merged&source_branch={urllib.parse.quote(branch, safe='')}")
+            if merged and same_commit(merged[0].get("sha"), tip):
+                note = f"MR !{merged[0]['iid']} 已合併，本機與它相同"
+            elif merged:
+                note = f"⚠ MR !{merged[0]['iid']} 已合併，但本機的 commit 跟它不同，先看過"
+            else:
+                note = "⚠ 找不到已合併的 MR，先看過"
+            lines.append(f"本機分支 {branch}（#{ticket} 已關閉；{note}）：`git branch -D {branch}`")
+    log = common / "jill425" / "decisions.tsv"
+    if args.decisions and log.exists():
+        stale = len(log.read_text().splitlines()) - 1 - len(kept_rows(log, open_ids))
+        if stale:
+            lines.append(f"決策紀錄 {stale} 列屬於已關閉的單：`{Path(__file__)} prune-decisions`")
+    print("\n".join(f"- {l}" for l in lines) if lines else "沒有可以清的。")
+    if lines:
+        print("\n以上只列不刪。刪分支照契約 invariant 4 先問人。")
+
+
+def ticket_ids(row):
+    cells = row.split("\t")
+    return re.findall(r"\d+", cells[1]) if len(cells) > 1 else []
+
+
+def kept_rows(log, open_ids):
+    """決策紀錄裡要留的列：單號是 - 的，或單號欄裡任一張還沒關閉的。"""
+    return [r for r in log.read_text().splitlines()[1:] if not ticket_ids(r) or set(ticket_ids(r)) & open_ids]
+
+
+def cmd_prune(repo, args):
+    common, main, row = setting(repo)
+    log = common / "jill425" / "decisions.tsv"
+    if not log.exists():
+        print(f"沒有決策紀錄：{log}")
+        return
+    rows = log.read_text().splitlines()
+    kept = kept_rows(log, open_tickets(repo, main, common, row))
+    gone = sorted({i for r in rows[1:] if r not in kept for i in ticket_ids(r)}, key=int)
+    print(f"{'會刪' if args.dry_run else '刪掉'} {len(rows) - 1 - len(kept)} 列（單 {'、'.join('#' + i for i in gone) or '無'}），留 {len(kept)} 列：{log}")
+    if not args.dry_run and len(kept) < len(rows) - 1:
+        swap = log.with_suffix(".tsv.new")
+        swap.write_text("\n".join([rows[0], *kept]) + "\n")
+        swap.replace(log)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--repo", default=".")
+    sub = ap.add_subparsers(dest="command", required=True)
+    sub.add_parser("list").add_argument("--all", action="store_true")
+    sub.add_parser("cleanup").add_argument("--decisions", action="store_true")
+    sub.add_parser("prune-decisions").add_argument("--dry-run", action="store_true")
+    args = ap.parse_args()
+    repo = Path(run(["git", "-C", args.repo, "rev-parse", "--show-toplevel"], ".").strip())
+    {"list": cmd_list, "cleanup": cmd_cleanup, "prune-decisions": cmd_prune}[args.command](repo, args)
+
+
+if __name__ == "__main__":
+    main()
