@@ -20,6 +20,8 @@ claude plugin install jill425@jill425
 - **不常駐任何規則**：規則都在 `contract/` 底下，各 skill 開工時只讀自己需要的那幾份。每個 session 常駐的只有各 skill 的一行 description（Claude 靠它判斷何時叫用）。
 - **agent commit 後檢查格式**：`hooks/commit-check.sh` 只看 agent 剛做的 commit，不符 commit 格式就要它 amend。你自己手動的 commit 不受影響，也不裝任何 git hook。在 `env` 設 `JILL425_COMMIT_CHECK=off` 可關掉（設在專案的 `.claude/settings.local.json` 只影響那個專案）。
 - **破壞性指令先問人**：`hooks/guard.sh` 在 agent 執行 `rm -rf`、`git push --force`、`git reset --hard`、刪分支，或用名稱帶資料庫引擎的 MCP 工具跑寫入、DDL 的 SQL 之前要求確認；`claude -p` 無人值守時這類呼叫會被拒絕，agent 照契約把單記為卡住。目標都在 scratchpad 或暫存目錄的 `rm -rf` 不受影響。它只比對常見的寫法，是提醒，不是安全邊界（見下面〈無人值守〉）；走 Bash 的資料庫 CLI（`psql`、`sqlcmd`）不攔。設 `JILL425_GUARD=off` 可關掉。
+- **派執行者不帶 name**：`hooks/agent-name-check.sh` 擋下帶 `name` 派出 task-dev 執行者或目標單開單者的 Agent 呼叫。開著 agent teams 時，帶 name 的 subagent 會變成 teammate，它再派的審查者、攻擊者交件會失敗或送到主線（`docs/adr/0009-executor-no-name.md`）。設 `JILL425_NAME_CHECK=off` 可關掉。
+- **執行者不提早結束回合**：`hooks/executor-stop-check.sh` 在 task-dev 執行者還沒用〈交回〉格式就要交件或結束回合時擋下，要它在前景等完測試、做完再交回；同一個執行者連擋 3 次後放行。其他 subagent 不受影響。設 `JILL425_STOP_CHECK=off` 可關掉。
 - **本機檔案**：第一次用 task 時建立 `~/.claude/task-backends/projects.md`（每個專案的 task 放在哪）；用 `/jill425:rule-enforce` 新增全域規則時寫進 `~/.claude/enforcement.md`。兩者只存在你的機器上。
 
 **模型分配**：依場景決定模型，不依 session：一般實作用 sonnet，困難的單（調查、效能、跨模組、重做）用 opus，收尾審查與驗收刻意用跟執行者不同的模型，攻擊與設計的兩方也用不同模型。完整對照見 `contract/dispatch.md`。想改就把 `contract/models.template.md` 複製到 `~/.claude/jill425-models.md`，只寫要改的場景。
@@ -149,12 +151,12 @@ Notion 相關 skill 需要接上 Notion MCP；資料庫以名稱搜尋，找不�
 | `scripts/log-decision.sh` | 決策紀錄：無人值守時每個重要決定記一行 |
 | `scripts/find-backend.sh` | 認後端：在本機登記表找目前 repo 那一列 |
 | `scripts/task-lock.sh` | 單的鎖檔：避免兩個 session 同時做同一張單 |
-| `hooks/` | agent commit 格式檢查、破壞性指令先問人 |
+| `hooks/` | agent commit 格式檢查、破壞性指令先問人、派執行者不帶 name（`agent-name-check.sh`）、執行者不提早結束回合（`executor-stop-check.sh`） |
 | `GLOSSARY.md`、`docs/adr/`、`CLAUDE.md` | 用詞、設計決定、維護這個 repo 的規則 |
 | `skills/`、`agents/` | 各 skill 與 tester、watcher 兩個 agent |
 | `tests/e2e/` | 端到端測試；改了 skill、agent 或契約之後跑一次 |
 | `tests/ablation/` | 拿掉一項（例如 `principles.md`）再跑端到端場地，用數字與盲測審查跟沒拿掉的比 |
-| `tests/hooks/` | `hooks/guard.sh` 的回歸案例；改了 `hooks/` 之後跑 |
+| `tests/hooks/` | `hooks/` 各支 hook 的回歸案例；改了 `hooks/` 之後跑 |
 
 ## 搭配
 
@@ -178,6 +180,8 @@ Requires `git`, `bash` (macOS/Linux; WSL on Windows), and `jq`. Issue backends n
 - No rules are injected into every session. Rules live under `contract/`, and each skill reads only the files it needs when it starts; only each skill's one-line description stays loaded so Claude knows when to invoke it.
 - Checks the format of commits the agent makes and asks it to amend when they don't match. Your manual commits and git config are untouched. Opt out with `JILL425_COMMIT_CHECK=off` in a settings `env` block.
 - Asks before the agent runs `rm -rf`, `git push --force`, `git reset --hard`, deletes a branch, or sends a SQL write or DDL statement through an MCP tool named after a database engine (`hooks/guard.sh`). In unattended `claude -p` runs these calls are denied and the ticket is marked stuck. `rm -rf` under the scratchpad or temp directories is allowed. It matches common spellings only: it is a tripwire, not a security boundary, and database CLIs run through Bash (`psql`, `sqlcmd`) are not covered. Opt out with `JILL425_GUARD=off`.
+- Blocks an Agent call that dispatches a task-dev implementer or a goal-ticket opener with a `name` (`hooks/agent-name-check.sh`). With agent teams on, a named subagent becomes a teammate, and the reviewers and attackers it dispatches fail to hand back or report to the main thread instead (`docs/adr/0009-executor-no-name.md`). Opt out with `JILL425_NAME_CHECK=off`.
+- Stops a task-dev implementer from handing back or ending its turn without its hand-back report (`hooks/executor-stop-check.sh`): it is told to wait for tests in the foreground and finish first, and is let go after 3 blocks in a row. Other subagents are unaffected. Opt out with `JILL425_STOP_CHECK=off`.
 - Keeps two local files: `~/.claude/task-backends/projects.md` (where each project's tasks live) and, if you use `/jill425:rule-enforce`, `~/.claude/enforcement.md`.
 - Models are chosen per scenario, not per session: sonnet for routine implementation, opus for hard tickets (investigation, performance, cross-module, retries), and the closing reviewer and the verifier always use a different model from the implementer. See the contract's model allocation table. Override per role in `~/.claude/jill425-models.md` (template: `contract/models.template.md`).
 - For unattended runs with `claude -p`, set `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`; otherwise `-p` stops background subagents 10 minutes after the main thread's last action, and implementing a ticket often takes longer. Also set `JILL425_GUARD=deny` so the hook refuses outright instead of asking, and put the real boundary outside the hook: run in Claude Code's sandbox or a devcontainer, give the agent no production write credentials, and add `deny` permission rules in `~/.claude/settings.json` for tools that must never run (for example an MCP tool that writes to a database).

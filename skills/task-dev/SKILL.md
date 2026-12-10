@@ -14,7 +14,7 @@ description: 開發一張 task 單到完成：使用者要做、繼續或修正�
 
 ## 步驟
 
-1. **對錨與切片**：先上鎖：跑 `${CLAUDE_PLUGIN_ROOT}/scripts/task-lock.sh acquire <id>`；結束碼 1 表示另一個 session 正在做這張單，回報後停下。之後每次 commit 後跑 `task-lock.sh touch <id>`，交回時跑 `task-lock.sh release <id>`。
+1. **對錨與切片**：先上鎖：跑 `${CLAUDE_PLUGIN_ROOT}/scripts/task-lock.sh acquire <id>`；結束碼 1 表示另一個 session 正在做這張單：照〈交回〉回報，結果寫「等待決定」並寫明原因，然後停下。之後每次 commit 後跑 `task-lock.sh touch <id>`，交回時跑 `task-lock.sh release <id>`。
    指定的單是目標單（`${CLAUDE_PLUGIN_ROOT}/contract/ticket-kinds.md`〈目標〉）時不做：釋放鎖檔（`task-lock.sh release`），告訴使用者目標單由 `jill425:task-multi-run` 處理。
    讀該單全文與所有既有記錄；單有續做錨點就從它寫的下一步接著做。相依的前一張已完成但還沒合併時，照 adapter §5 從它的分支開工。照 adapter 把單標為「執行中」。
    接著讀這張單會動到的 code 與現有測試，**以 code 為準**（invariant 6）：跟單上的背景或做法對不上時，記一筆〈推翻假設〉，照實際的 code 做。
@@ -25,7 +25,7 @@ description: 開發一張 task 單到完成：使用者要做、繼續或修正�
    - **實作**：照 `## 做法`、專案 `./CLAUDE.md` 的慣例、`principles.md`。每個行為先寫測試、跑出紅燈（斷言失敗），再實作轉綠，至少 commit 一次，格式照契約〈git commit〉。要新增或改變跨模組的介面、新增模組，或做沒有前例的架構決定時，先叫用 `jill425:code-design`。改動系統結構時用 `jill425:doc-arch` 同步 `docs/arch/`。
    - **bug 單**：先跑 `## 背景` 的重現，確認現在仍會錯。列出假設，每次做一個能排除最多可能的觀察；每一處修改都要有執行期證據支持，被推翻的假設連同它帶來的改動一起拿掉。
    - **調查、效能、原型單**：照 `ticket-kinds.md` 做，產出寫進單上的〈結論〉。
-   - **回歸**：開工前先跑一次專案 `./CLAUDE.md` 的 DoD 指令，記下已經失敗的項目；之後每個 commit 之後在背景跑。紅了就先修，修到綠才進下一個切片；`## 做法` 寫明的計畫內暫時壞例外（`principles.md`〈交付〉）。開工時就已經失敗、而且不在這張單範圍內的失敗不算回歸，記一筆決策紀錄後繼續。
+   - **回歸**：開工前先跑一次專案 `./CLAUDE.md` 的 DoD 指令，記下已經失敗的項目；之後每個 commit 之後跑；你是 subagent 時照 `dispatch.md`〈慣例〉10 在前景跑。紅了就先修，修到綠才進下一個切片；`## 做法` 寫明的計畫內暫時壞例外（`principles.md`〈交付〉）。開工時就已經失敗、而且不在這張單範圍內的失敗不算回歸，記一筆決策紀錄後繼續。
    - **計畫對照**（調查與原型單跳過；到這個切片為止的 diff 屬於 `jill425:code-impact` 步驟 6 不派攻擊者的那一類時也跳過，範圍盤點由收尾審查第 (3) 項與驗收者接手）：切片結束時叫用 `jill425:check-plan`，參數是單號與這個切片最後一個 commit 的 sha。它在背景跑；接著做下一個切片。
    - **處理發現**：報告回來後，在當前這一小步告一段落時照〈處理發現〉逐條處置。
    - **偏離與決策**：實作跟 `## 做法` 不同，或在兩種以上可行做法中選了一個（影響介面、資料結構、依賴、模組歸屬），寫一筆〈偏離做法〉或〈決策〉執行備註。

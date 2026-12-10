@@ -62,10 +62,10 @@ def remove_copy(repo, dest):
 
 
 def launch(site, plugin, budget, model, out, err):
-    """跟 run.sh 同一個指令，只多 stream-json 輸出與 stdin 接 /dev/null；stdout、stderr 分開存。"""
+    """跟 run.sh 同一個指令，只多 stream-json 輸出、stdin 接 /dev/null，並關掉停住檢查（多出的回合會讓比較偏掉，docs/adr/0009）；stdout、stderr 分開存。"""
     argv = ["claude", "-p", "--plugin-dir", str(plugin), "--model", model, "--permission-mode", "auto",
             "--max-budget-usd", str(budget), "--output-format", "stream-json", "--verbose", PROMPT]
-    env = {**os.environ, "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "0", "JILL425_GUARD": "deny"}
+    env = {**os.environ, "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "0", "JILL425_GUARD": "deny", "JILL425_STOP_CHECK": "off"}
     with open(out, "w") as o, open(err, "w") as e:
         subprocess.run(argv, cwd=site, env=env, stdin=subprocess.DEVNULL, stdout=o, stderr=e)
 

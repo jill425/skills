@@ -14,3 +14,4 @@
 | [0006](0006-file-line-in-tickets.md) | 單上寫實際讀過的檔案路徑 | 採用 |
 | [0007](0007-guard-hook-ask.md) | 破壞性操作用 PreToolUse hook 回 ask | 採用 |
 | [0008](0008-editable-issue-body.md) | issue 後端的 body 可以改，改的時候留規劃更新 | 採用 |
+| [0009](0009-executor-no-name.md) | 派執行者不帶 name，執行者在前景等結果 | 採用 |
