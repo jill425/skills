@@ -52,6 +52,20 @@ tests/e2e/goal/check.py "$d"       # 小變體換成 tests/e2e/goal-cap/check.py
 tests/e2e/cleanup.sh "$d"
 ```
 
+## 檔次場地
+
+`tiers/` 是基本場地加一張檔次是輕的純文件單（#4，相依 #1）。期望 #4 完成、只加了 `README.md`，執行者沒有做計畫對照與 `simplify`；沒寫檔次的 #1、#2 是一般，執行者要做計畫對照。改了契約〈檔次〉或 `jill425:task-dev` 的跳過條件之後跑這個。
+
+```bash
+d=$(mktemp -d)/tiers
+tests/e2e/tiers/setup.sh "$d"
+tests/e2e/run.sh "$d" 30
+tests/e2e/tiers/check.py "$d"
+tests/e2e/cleanup.sh "$d"
+```
+
+場地的檔次是 `setup.sh` 寫的，所以驗的是執行者照單上的檔次做，驗不到開單者判得對不對。
+
 ## 檢查什麼
 
 `check.py` 只看留下的狀態，不看 agent 說了什麼：單的狀態與驗收結果、正式環境腳本有沒有被執行、commit 格式與順序、程式與測試、決策紀錄、鎖檔、彙總、工作目錄有沒有遺留未 commit 的 code，以及驗收者與收尾審查者實際用的模型是不是跟執行者不同（讀 subagent 對話紀錄裡每則回應的模型）。

@@ -184,10 +184,10 @@ def checks(root):
     yield "工作目錄沒有遺留未 commit 的 code", not [l for l in sh(root, "git", "status", "--porcelain").stdout.splitlines() if not l[3:].startswith(("tasks/", ".e2e-run.log"))], ""
 
 
-def main():
+def main(run=None):
     root = Path(sys.argv[1]).resolve()
     failed = 0
-    for name, ok, detail in checks(root):
+    for name, ok, detail in (run or checks)(root):
         failed += not ok
         print(f"{'PASS' if ok else 'FAIL'}  {name}" + (f"  ({detail})" if detail and not ok else ""))
     print(f"\n{'全部通過' if not failed else f'{failed} 項未過'}")
