@@ -187,11 +187,25 @@ def test_handback_check_denies_executor_report_without_result(stop_check, messag
 @pytest.mark.parametrize("rows,message", [
     (executor(), HANDED_BACK),
     (executor(), "單號：#3\n結果：等待決定\n等待決定：用 A 或 B？建議 A"),
+    (executor(), "**單號**：#3\n**結果**：完成"),
+    (executor(), "- 單號：#3\n- 結果：等待決定\n- 等待決定：另一個 session 持有鎖，要等它還是換人做？"),
     ([user("Summarize the README."), text("ok")], WAITING),
     (executor(text(WAITING), brief="審視這一輪的紀錄。", entry=READ_SKILL_FILE), WAITING),
-], ids=["handed-back", "waiting-for-decision", "not-an-executor", "reviewer-read-skill-file"])
+], ids=["handed-back", "waiting-for-decision", "bold-labels", "list-items", "not-an-executor", "reviewer-read-skill-file"])
 def test_handback_check_passes(stop_check, rows, message):
     assert stop_check(rows, handback=message) == "pass"
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_block_reason_names_the_line_a_waiting_report_needs(shell, tmp_path):
+    path = tmp_path / "session" / "subagents" / "agent-a1.jsonl"
+    path.parent.mkdir(parents=True)
+    path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in executor()))
+    payload = {"hook_event_name": "PreToolUse", "tool_name": "SubagentHandback", "agent_id": "a1",
+               "tool_input": {"message": "單號：#3\n結果：等待決定\n原因：另一個 session 正在做這張單"},
+               "agent_transcript_path": str(path)}
+    out = run(shell, STOP_CHECK, payload, clean_env(tmp_path))
+    assert "「等待決定：」" in out["hookSpecificOutput"]["permissionDecisionReason"]
 
 
 def test_handback_and_stop_share_the_block_count(stop_check):
