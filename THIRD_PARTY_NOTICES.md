@@ -17,9 +17,9 @@
 | `skills/task-reflect` | `reflect`（多視角審視、彙整、核准後才套用） |
 | `scripts/log-decision.sh`、契約〈決策紀錄〉 | `show-me-your-work` |
 | `skills/rule-enforce` | `correct`、`principle-encode-lessons-in-structure` |
-| `skills/project-harness` | `create-verification-skill` |
+| `skills/project-verify` | `create-verification-skill` |
 | `skills/task-dev` 的「質疑前提」、bug 類單的找根因方式 | `principle-attack-the-premise`、bug-fix playbook |
-| `skills/plan-review` 的「深度」面向 | `sharpen` |
+| `skills/draft-review` 的「深度」面向 | `sharpen` |
 | `contract/task-contract.md` 的證據等級 | `blast-radius` |
 | `contract/principles.md` 的最小改動、先減再加、改 API 就改完呼叫端、驗證放在邊界、讓型別擋錯、跑幾次結果都一樣、體驗優先、測行為不測實作、做工具不手工 | `principle-laziness-protocol`、`principle-subtract-before-you-add`、`principle-migrate-callers-then-delete-legacy-apis`、`principle-boundary-discipline`、`principle-type-system-discipline`、`principle-make-operations-idempotent`、`principle-experience-first`、`principle-test-behavior-not-implementation`、`principle-build-the-lever`、`principle-model-the-domain`、`principle-minimize-reader-load`、`principle-foundational-thinking`、`principle-separate-before-serializing-shared-state`、`principle-redesign-from-first-principles`、`principle-exhaust-the-design-space`、`principle-outcome-oriented-execution`、`principle-explain-the-number` |
 

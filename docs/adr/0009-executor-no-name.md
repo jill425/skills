@@ -27,13 +27,13 @@
   - 認執行者：叫用過 `Skill` `jill425:task-dev`，或讀過 `skills/task-dev/SKILL.md` 而且 brief 含 `jill425:task-dev`（`task-multi-run` 允許叫不到 skill 時讀檔照做；只看讀檔會把審查者、回顧彙整者誤認成執行者）。
   - 已交回：`last_assistant_message`、最後一段 text、最後一則非自動通知（系統通知、hook 回饋）的使用者訊息之後的 `SubagentHandback`，任一則有「結果：完成」，或有「結果：等待決定」加上寫了問題的「等待決定：」一行（〈交回〉格式）。只看最後一段 text 會誤擋用 `SubagentHandback` 交回、之後又寫一句過渡話的執行者；不限定在最後一則訊息之後，舊的交回會讓又被叫回來做事的執行者被誤放行。要求「等待決定：」一行，是因為實測時 haiku 被擋後只在原句前加「結果：等待決定」就再交一次。
   - 同一個 agent 連擋 3 次後放行並歸零，避免 agent 不會交回時無限迴圈；上次擋下超過 5 分鐘才又停住，表示中間做了事，從頭算。3 次與 5 分鐘這兩個數字理由待作者確認。
-- 撤回的方案：子 agent 把報告寫進檔、派的一方讀檔，另配一支擋「巢狀派工的 brief 沒寫報告檔路徑」的 hook。根因確認是 `name` 之後就不需要；它會讓每個巢狀派工多一步，還要改 `check-plan`、`code-impact`、`task-watcher`、`task-tester` 的交付方式。
+- 撤回的方案：子 agent 把報告寫進檔、派的一方讀檔，另配一支擋「巢狀派工的 brief 沒寫報告檔路徑」的 hook。根因確認是 `name` 之後就不需要；它會讓每個巢狀派工多一步，還要改 `slice-check`、`code-impact`、`task-checker`、`task-tester` 的交付方式。
 
 ## 取捨
 
 - 停住檢查靠讀 subagent 的對話紀錄判斷身分與是否交回，依賴紀錄的位置與欄位（`agent_transcript_path`、`message.content`、`SubagentHandback` 的 `input.message`），平台改格式時會失效；失效時放行，不會擋錯人。
 - 在本機 823 份碰過 task-dev 的 subagent 紀錄上重放最後一次停住：擋下 3 份，分別是漏做收尾、額度用完、被叫回續做後沒用〈交回〉格式結束。額度用完那種擋了也只會被重試，最多 3 次。
-- 不帶 `name` 的執行者底下，背景派的 `check-plan` 能不能送回執行者沒有驗過；停住檢查的理由請它先做前景能做的事，沒得做就把還沒回來的報告寫進〈交回〉。
+- 不帶 `name` 的執行者底下，背景派的 `slice-check` 能不能送回執行者沒有驗過；停住檢查的理由請它先做前景能做的事，沒得做就把還沒回來的報告寫進〈交回〉。
 - 它是絆線：只檢查格式，不判斷內容真假。執行者寫一個假問題就過得了，主線會把那個問題轉給使用者，看得出來。
 - name 檢查只認 task-multi-run 的 brief 字樣，主線改寫 brief 時可能漏擋；要帶 name 的其他派工不受影響。
 - ablation 設 `JILL425_STOP_CHECK=off`：停住檢查多出的回合會讓比較偏掉。e2e 不關。

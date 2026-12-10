@@ -16,7 +16,7 @@ task 契約（`${CLAUDE_PLUGIN_ROOT}/contract/task-contract.md`）對所有用�
 1. **掃描專案**：用 Glob／Grep／Read 看 `package.json`、`pyproject.toml`、`go.mod`、目錄結構、既有 README 等，先推斷技術棧與慣例；已能從檔案確認的直接採用。
    ✅ 完成：整理出「已確認」與「待問」兩份清單，待問清單裡沒有任何一項是檔案裡查得到的。
 
-2. **問答釐清**：一次問最關鍵的 1–3 題，由粗到細——專案目標與技術棧 → 開發慣例 → 測試與驗收細節 → **task 要記在哪**（GitHub issue＝`github-issues`、GitLab issue＝`gitlab-issues`，或本機 `tasks/` 檔＝`local-files`；放在 issue 的，問清楚是哪個 repo，可以跟 code 不同 repo；日後改登記表即可換）。**涉及資料庫時必問資料表清單**：有哪些表、各表用途、task 將來會寫入或操作哪些——這份清單是契約 invariant 2 日後的權威來源，資訊不足的標 `<待確認>`。
+2. **問答釐清**：一次問最關鍵的 1–3 題（照 `${CLAUDE_PLUGIN_ROOT}/contract/task-contract.md`〈寫給人看的文字〉問），由粗到細——專案目標與技術棧 → 開發慣例 → 測試與驗收細節 → **task 要記在哪**（GitHub issue＝`github-issues`、GitLab issue＝`gitlab-issues`，或本機 `tasks/` 檔＝`local-files`；放在 issue 的，問清楚是哪個 repo，可以跟 code 不同 repo；日後改登記表即可換）。**涉及資料庫時必問資料表清單**：有哪些表、各表用途、task 將來會寫入或操作哪些——這份清單是契約 invariant 2 日後的權威來源，資訊不足的標 `<待確認>`。
    ✅ 完成：CLAUDE.md 每一節的內容都有出處（檔案掃描或使用者答案），沒有一節是編的。
 
 3. **驗證環境**：技術棧定案後，用 Bash 實查本機版本與工具鏈（如 `python3 --version`、`node -v`、`uv --version`），確認選定的語言／版本／工具在這台機器上裝得起來、跑得動；有落差當場回報，與使用者敲定用哪個版本再往下。版本約束鎖進 manifest（`pyproject.toml`／`package.json`），CLAUDE.md 只記選型與理由——版本號快照會過期，讓 manifest 當事實來源。
@@ -39,5 +39,5 @@ task 契約（`${CLAUDE_PLUGIN_ROOT}/contract/task-contract.md`）對所有用�
 8. **初版架構文件**：架構定案後，用 `jill425:doc-arch` 產出結構化 Markdown 存 `docs/arch/`；後續結構變動由 `jill425:task-dev` 實作時同步更新。
    ✅ 完成：文件反映定案的分層與資料流，與 CLAUDE.md 一致。
 
-9. **交接**：提示使用者下一步用 `jill425:task-plan` 把第一階段開成單；專案有畫面或對外服務的，walking skeleton 完成後跑 `jill425:project-harness` 產生專案的驅動與留證工具，之後的單才能引用它驗收。
+9. **交接**：提示使用者下一步用 `jill425:task-plan` 把第一階段開成單；專案有畫面或對外服務的，walking skeleton 完成後跑 `jill425:project-verify` 產生專案的驅動與留證工具，之後的單才能引用它驗收。
    ✅ 完成：已回報產出的檔案清單與下一步。

@@ -65,14 +65,16 @@ claude plugin install jill425@jill425
 
 - **兩種跑法，同一套步驟**：`/jill425:task-dev` 在你面前做一張單；`/jill425:task-multi-run` 依序把待辦派出去（相依已完成者優先、編號小的優先），每張由一個 subagent 照 `task-dev` 做，主線只選單、選模型、轉達問題與彙總，連跑一晚 context 也不會越堆越長。
 - **落單前審查**：`/jill425:task-plan` 寫完草稿後，審查者同時從資料、影響、驗收三個面向對照 code（調查、效能、原型單再加「深度」：比對專家會用的原始資料、方法與外部證據；新增或改變 API、資料表、排程、畫面時再加「前例」：逐項對照 repo 裡最相近的既有同類，日期格式、型別、回應樣式、命名、頻次跟過去一致），查得到答案的缺口直接補進單，要你決定的一次問完才落單。
-- **開發中就檢查**：每個 commit 後跑專案的 DoD 指令；每個切片結束，`jill425:check-plan` 在背景拿 diff 跟單比對，列出單上沒要求的 code 與還沒寫的要求。
+- **開發中就檢查**：每個 commit 後跑專案的 DoD 指令；每個切片結束，`jill425:slice-check` 在背景拿 diff 跟單比對，列出單上沒要求的 code 與還沒寫的要求。
+- **檢查的份量在開單時定**：程式類的單建單時定檔次（輕、一般、重），寫在單上給你過目。輕的單（純文件、設定、低風險 bug）跳過計畫對照與 `simplify`；重的單（對外介面、schema、權限、併發）加跑影響面分析。執行者不能自己把單判成輕，執行中只能往重的方向改；隔離驗收三種都要做。
 - **做事與審查分離**：送驗前的收尾審查（`code-review`、對照開發原則、找可刪的部分）交給新派的 subagent，執行者不評自己的 diff。驗收交給隔離的 `jill425:task-tester`，依單上的 `## Test 方法` 判定，用跟執行者不同的模型；沒過就由同一個執行者原地修，最多 3 輪。單上沒要求的 code 不影響判定，列出來由你決定刪或留。
 - **目標單**：要讓一個狀態一直維持（測試全綠、錯誤數不超過 N）時，用 `/jill425:task-plan` 開目標單，寫明量測指令與達成條件、允許改動的路徑、開單上限。你核可一次後，`/jill425:task-multi-run` 在沒有可做的單時自己量測、從原始資料開子單並做完，直到達成、沒有改善或用完上限；每張子單照常驗收，彙總列出開了哪些。目標單本身不驗收，由你手動轉完成。
 - **需要你決定就停下來問**：破壞性操作、會改變行為或資料語意的發現、驗收 3 輪仍未過。無人值守時沒有人能回答，這張單記為卡住，連同相依它與受同一個決定影響的單一起跳過。
 - **決策紀錄**：選單、跳過、換方向、需要判斷的驗收結論，各記一行到 git 目錄下的 `jill425/decisions.tsv`，早上看得到每個決定的理由。跑完有卡住的單時，彙總會建議用 `/jill425:task-reflect` 回顧。
 - **PR／MR 不自動 merge**：完成後照團隊流程 merge；CI 紅燈與 review 留言目前由人處理，彙總會列出待處理的 PR／MR。下一張相依於還沒 merge 的單時，疊在它的分支上做。專案 `CLAUDE.md` 寫明「完成即自動 merge」時才由 agent merge。
 - **一張單一個 worktree**：issue 後端的單各自在專案的 `.claude/worktrees/<編號>-<slug>` 做，從最新的整合分支切出；主目錄留給你，你還沒 commit 的改動不會被帶進單。
-- **完成之後**：只能在部署後驗的條件列在〈部署後確認〉，結果寫回單上才關 issue；你說「#N 已經部署了」，agent 會代跑唯讀的那幾條。`scripts/tasks.py cleanup` 列出已關閉的單留下的鎖檔、worktree、本機分支與清掉的指令，只列不刪。
+- **完成之後**：會部署的單在建單時寫好退路（看到什麼訊號要退、怎麼退），專案沒有退版步驟就照實寫出來。只能在部署後驗的條件列在〈部署後確認〉，結果寫回單上才關 issue；沒過時先把單上的退路列給你決定，再開 bug 單；你說「#N 已經部署了」，agent 會代跑唯讀的那幾條。`scripts/tasks.py cleanup` 列出已關閉的單留下的鎖檔、worktree、本機分支與清掉的指令，只列不刪。
+- **跟你說話用白話**：單、問你的問題、摘要、回報與彙總都先講結論、一句講一件事，術語第一次出現就解釋；檔案路徑與指令放在後面。規則在契約〈寫給人看的文字〉。
 - **先讀 code**：建單、實作、驗收、解釋 code 之前，都先讀目前分支上實際的檔案，結論附 `檔案:行`；單上的描述、文件、記憶只當線索，對不上以 code 為準。
 - **測試要有鑑別力**：拿掉這張單的實作，新增的測試必須紅；放回必須綠。pytest 專案用 `scripts/verify-tdd.py` 自動驗，其他測試框架照 `contract/tdd-evidence.md` 的手動步驟驗。單上要求維持不變的行為，釘它的守門測試在基底本來就會過，由驗收者指名並對到單上的一句。
 - **改到介面就在真實介面上驗**：單會改變 CLI、API 或畫面時，驗收條件至少一條實際跑那個介面（專案有 `verify-<app>` 就用它），不只看單元測試。沒有這一條的單，驗收者會在缺漏裡列出。
@@ -118,17 +120,17 @@ claude plugin install jill425@jill425
 | `/jill425:task-plan` | 釐清需求，按契約開 task 單 |
 | `/jill425:task-dev` | 把一張單做到完成：切片開發、開發中檢查、收尾審查、派驗收、未過原地修 |
 | `/jill425:task-multi-run` | 依序把待辦派出去做，轉達需要你決定的問題，完成就接下一張 |
-| `/jill425:plan-review` | 計畫審查：落單前拿草稿對照 code，從資料、影響、驗收、深度、前例五個面向找缺口與要你回答的問題 |
-| `/jill425:check-plan` | 計畫對照：拿單和 commit 比對，在背景跑，只回報 |
+| `/jill425:draft-review` | 計畫審查：落單前拿草稿對照 code，從資料、影響、驗收、深度、前例五個面向找缺口與要你回答的問題 |
+| `/jill425:slice-check` | 計畫對照：拿單和 commit 比對，在背景跑，只回報 |
 | `jill425:task-tester`（agent） | 隔離驗收，依 `## Test 方法` 判定，另列出單上沒要求的 code |
-| `jill425:task-watcher`（agent） | 唯讀檢查者，`plan-review` 與 `check-plan` 用它執行 |
+| `jill425:task-checker`（agent） | 唯讀檢查者，`draft-review` 與 `slice-check` 用它執行 |
 | `/jill425:code-impact` | 改動會壞到哪：證明安全的理由，再派兩個不同模型的攻擊者試著弄壞它，只留跑得出來的發現 |
 | `/jill425:code-design` | 跨模組的改動先設計：從呼叫端用法推出型別與介面，兩個設計者各拿一個不同的設計約束畫方案，逐列對照設計警訊選一個再實作 |
 | `/jill425:code-how` | 這段 code 怎麼運作：元件、流程、東西在哪、坑；範圍大時派探索者分頭查再整合 |
 | `/jill425:code-why` | 這段 code 為什麼長這樣：查 git、PR／MR、issue 與接上的文件、聊天、錯誤追蹤，每個結論標證據強度 |
 | `/jill425:task-reflect` | 回顧一輪：從單上紀錄、決策紀錄、對話找經驗，提出 skill、契約、專案規則的修改，你同意才改 |
 | `/jill425:rule-enforce` | 同類錯第二次出現就改成會自動擋的檢查，維護對照表 |
-| `/jill425:project-harness` | 產生專案內的 `verify-<app>` skill：啟動、操作、留證據、清理（手動觸發） |
+| `/jill425:project-verify` | 產生專案內的 `verify-<app>` skill：啟動、操作、留證據、清理（手動觸發） |
 | `/jill425:doc-arch` | 結構化 Markdown 架構文件（`docs/arch/`） |
 | `/jill425:doc-article` | 把對話整理成技術文章，寫進 Notion（手動觸發） |
 | `/jill425:diagram-mermaid` | 深色技術風 Mermaid 圖（手動觸發） |
@@ -156,7 +158,7 @@ Notion 相關 skill 需要接上 Notion MCP；資料庫以名稱搜尋，找不�
 | `scripts/tasks.py` | 每張單現在的狀態（`list`）、已關閉的單可以清的東西（`cleanup`，只列不刪）、清決策紀錄（`prune-decisions`）；支援 local-files 與 gitlab-issues |
 | `hooks/` | agent 的 stage 與 commit 格式檢查、破壞性指令先問人、派執行者不帶 name（`agent-name-check.sh`）、執行者不提早結束回合（`executor-stop-check.sh`） |
 | `GLOSSARY.md`、`docs/adr/`、`CLAUDE.md` | 用詞、設計決定、維護這個 repo 的規則 |
-| `skills/`、`agents/` | 各 skill 與 tester、watcher 兩個 agent |
+| `skills/`、`agents/` | 各 skill 與 tester、checker 兩個 agent |
 | `tests/e2e/` | 端到端測試；改了 skill、agent 或契約之後跑一次 |
 | `tests/ablation/` | 拿掉一項（例如 `principles.md`）再跑端到端場地，用數字與盲測審查跟沒拿掉的比 |
 | `tests/hooks/` | `hooks/` 與 `scripts/` 各支的回歸案例；改了它們之後跑 |
@@ -197,15 +199,18 @@ Start with `/jill425:start` (manual only): give it a request, a bug report, or "
 
 1. `/jill425:project-init` sets up the project's `CLAUDE.md`, README, roadmap, and an architecture doc.
 2. `/jill425:task-plan` writes tickets with four sections: background, goal, approach, and objective test criteria.
-3. `/jill425:task-dev` takes one ticket to done in front of you: it works in slices, runs the project's checks after each commit, compares each slice against the ticket in the background (`jill425:check-plan`), then sends a fresh `jill425:task-tester` to verify. A failed verification is fixed in place, up to 3 rounds, and when a decision is yours to make it stops and asks. `/jill425:task-multi-run` works through the backlog by dispatching one subagent per ticket that follows the same `task-dev` steps; the main thread only picks, chooses the model, relays questions, and summarizes. In unattended runs a ticket that needs a decision is marked stuck and skipped along with the tickets it affects.
+3. `/jill425:task-dev` takes one ticket to done in front of you: it works in slices, runs the project's checks after each commit, compares each slice against the ticket in the background (`jill425:slice-check`), then sends a fresh `jill425:task-tester` to verify. A failed verification is fixed in place, up to 3 rounds, and when a decision is yours to make it stops and asks. `/jill425:task-multi-run` works through the backlog by dispatching one subagent per ticket that follows the same `task-dev` steps; the main thread only picks, chooses the model, relays questions, and summarizes. In unattended runs a ticket that needs a decision is marked stuck and skipped along with the tickets it affects.
 4. A goal ticket keeps a measurable state true (tests green, error count under N): it names a measurement command, a success condition, the paths changes may touch, and caps on how many tickets may be opened. Once you approve it, `/jill425:task-multi-run` measures it when the backlog is empty, opens and completes sub-tickets on its own until the goal is met, stops improving, or hits a cap, and lists what it opened in the summary. Each sub-ticket is verified as usual; you close the goal ticket yourself.
 5. Each notable decision (picking, skipping, changing course, judgment calls in verification) is logged to `jill425/decisions.tsv` in the git directory. `/jill425:task-reflect` reviews a run and proposes skill or rule edits, applied only with your approval.
 6. PRs/MRs are not merged automatically unless the project's `CLAUDE.md` says so; CI failures and review comments are left to you. A ticket that depends on an unmerged one is stacked on its branch.
-7. With an issue backend, each ticket gets its own worktree under `.claude/worktrees/`, cut from the latest integration branch, so your uncommitted changes in the main checkout never end up in a ticket. Criteria that can only be checked after deployment are listed on the ticket, and the issue stays open until their results are written back. `scripts/tasks.py` lists every ticket's current state and, for closed tickets, the leftover locks, worktrees and local branches with the command to remove each; it never deletes anything itself.
+7. Each code ticket gets a tier when it is written (light, normal, heavy), recorded on the ticket for you to approve. A light ticket (docs, config, a low-risk bug) skips the per-slice plan comparison and `simplify`; a heavy one (public interface, schema, auth, concurrency) adds the blast-radius analysis. The implementer may not downgrade a ticket, only upgrade it, and every tier is still verified by the isolated tester. A ticket whose change will be deployed also states how to back out: which signal means roll back, and how.
+8. With an issue backend, each ticket gets its own worktree under `.claude/worktrees/`, cut from the latest integration branch, so your uncommitted changes in the main checkout never end up in a ticket. Criteria that can only be checked after deployment are listed on the ticket, and the issue stays open until their results are written back. `scripts/tasks.py` lists every ticket's current state and, for closed tickets, the leftover locks, worktrees and local branches with the command to remove each; it never deletes anything itself.
 
 Every piece of work gets a ticket (feature, bug, investigation, performance, prototype, or goal), and the ticket is the tracking record: deviations from the planned approach and design choices are written on it, so the ticket and the code never silently diverge.
 
 Tasks can live in GitHub issues, GitLab issues (possibly in a different repo from the code), or Markdown files under `tasks/`. The first time you use a project, the agent asks where its tasks live.
+
+**Plain wording**: tickets, questions, summaries and reports addressed to you lead with the conclusion, say one thing per sentence, explain a term the first time it appears, and put file paths and commands after the plain sentence.
 
 **Read the code first**: every role reads the actual files on the current branch before explaining, changing, or judging code, and cites `file:line`. Ticket descriptions, docs, and memory are hints that may be stale.
 

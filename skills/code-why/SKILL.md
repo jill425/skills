@@ -55,4 +55,6 @@ code 只說明它做什麼，不說明它為什麼存在。為什麼散在 commi
 
 ## 5. 交回
 
+給使用者看的內容照 `${CLAUDE_PLUGIN_ROOT}/contract/task-contract.md`〈寫給人看的文字〉寫。
+
 呈現彙整者的結果，可以小修讓它更清楚或補上對話裡的脈絡，證據強度的措辭維持原樣。為某張單而跑時，照 `${CLAUDE_PLUGIN_ROOT}/contract/task-contract.md`〈執行期產出〉的「查證結論」交回；不是為了某張單、但結論會影響之後的開發時，建議使用者開一張調查單記下來。

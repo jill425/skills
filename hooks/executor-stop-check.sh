@@ -60,7 +60,7 @@ if (( count > 3 )); then
 fi
 echo "$count" > "$state"
 
-how="背景指令就讀它的輸出檔；還沒跑完就在前景等（Bash timeout 設 600000，或 \`until <完成條件>; do sleep 10; done\`）。在等背景 skill 或 subagent 的報告（例如 check-plan）時，先把前景能做的做完；沒有可做的，就把它還沒回來這件事寫進〈交回〉。做完後交〈交回〉格式的報告，要含「結果：完成」；被鎖或要人決定時寫「結果：等待決定」，並另起一行「等待決定：」寫要人決定什麼（被鎖就寫誰持有鎖）。有 SubagentHandback 工具時，報告用它交。"
+how="背景指令就讀它的輸出檔；還沒跑完就在前景等（Bash timeout 設 600000，或 \`until <完成條件>; do sleep 10; done\`）。在等背景 skill 或 subagent 的報告（例如 slice-check）時，先把前景能做的做完；沒有可做的，就把它還沒回來這件事寫進〈交回〉。做完後交〈交回〉格式的報告，要含「結果：完成」；被鎖或要人決定時寫「結果：等待決定」，並另起一行「等待決定：」寫要人決定什麼（被鎖就寫誰持有鎖）。有 SubagentHandback 工具時，報告用它交。"
 if [[ -n $tool ]]; then
   reason="jill425：你是 task-dev 的執行者（subagent）。這份交件沒有〈交回〉格式，交出去派你的一方只會收到這段文字，它就當你做完了（dispatch.md〈慣例〉10）。$how"
   jq -n --arg r "$reason" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $r}}'
