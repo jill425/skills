@@ -13,13 +13,13 @@ claude plugin install jill425@jill425
 
 不需要額外的 setup，也不會改你的 git 設定。
 
-**需要**：`git`、`bash`（macOS／Linux；Windows 請用 WSL）、`jq`。用 issue 當 task 後端時需要 `gh`（GitHub）或 `glab`（GitLab）。`verify-tdd.py` 需要 Python 3。
+**需要**：`git`、`bash`（macOS／Linux；Windows 請用 WSL）、`jq`。用 issue 當 task 後端時需要 `gh`（GitHub）或 `glab`（GitLab）。`verify-tdd.py`、`tasks.py` 需要 Python 3.9 以上。
 
 ## 裝了之後會改變什麼
 
 - **不常駐任何規則**：規則都在 `contract/` 底下，各 skill 開工時只讀自己需要的那幾份。每個 session 常駐的只有各 skill 的一行 description（Claude 靠它判斷何時叫用）。
-- **agent commit 後檢查格式**：`hooks/commit-check.sh` 只看 agent 剛做的 commit，不符 commit 格式就要它 amend。你自己手動的 commit 不受影響，也不裝任何 git hook。在 `env` 設 `JILL425_COMMIT_CHECK=off` 可關掉（設在專案的 `.claude/settings.local.json` 只影響那個專案）。
-- **破壞性指令先問人**：`hooks/guard.sh` 在 agent 執行 `rm -rf`、`git push --force`、`git reset --hard`、刪分支，或用名稱帶資料庫引擎的 MCP 工具跑寫入、DDL 的 SQL 之前要求確認；`claude -p` 無人值守時這類呼叫會被拒絕，agent 照契約把單記為卡住。目標都在 scratchpad 或暫存目錄的 `rm -rf` 不受影響。它只比對常見的寫法，是提醒，不是安全邊界（見下面〈無人值守〉）；走 Bash 的資料庫 CLI（`psql`、`sqlcmd`）不攔。設 `JILL425_GUARD=off` 可關掉。
+- **agent 的 commit 只收這張單的檔、訊息照格式**：`hooks/commit-check.sh` 只管登記過 task 後端的專案、只看 agent 的指令。commit 之前，`git add -A`、`git add .`、`git commit -a` 這類一次 stage 全部的寫法會被擋下，要它改用路徑指名（scratchpad 與暫存目錄不管；`JILL425_STAGE_CHECK=off` 可關掉）；commit 之後，訊息不符格式就要它 amend。你自己手動的 commit 不受影響，也不裝任何 git hook。在 `env` 設 `JILL425_COMMIT_CHECK=off` 兩個都關（設在專案的 `.claude/settings.local.json` 只影響那個專案）。
+- **破壞性指令先問人**：`hooks/guard.sh` 在 agent 執行 `rm -rf`、`git push --force`、`git reset --hard`、刪分支，或用名稱帶資料庫引擎的 MCP 工具跑寫入、DDL 的 SQL 之前要求確認；`claude -p` 無人值守時這類呼叫會被拒絕，agent 照契約把單記為卡住。目標都在 scratchpad 或暫存目錄裡面的 `rm -rf` 不受影響。bypassPermissions 模式不會跳確認，直接拒絕並請你自己跑。它只比對常見的寫法，是提醒，不是安全邊界（見下面〈無人值守〉）；走 Bash 的資料庫 CLI（`psql`、`sqlcmd`）不攔。設 `JILL425_GUARD=off` 可關掉。
 - **派執行者不帶 name**：`hooks/agent-name-check.sh` 擋下帶 `name` 派出 task-dev 執行者或目標單開單者的 Agent 呼叫。開著 agent teams 時，帶 name 的 subagent 會變成 teammate，它再派的審查者、攻擊者交件會失敗或送到主線（`docs/adr/0009-executor-no-name.md`）。設 `JILL425_NAME_CHECK=off` 可關掉。
 - **執行者不提早結束回合**：`hooks/executor-stop-check.sh` 在 task-dev 執行者還沒用〈交回〉格式就要交件或結束回合時擋下，要它在前景等完測試、做完再交回；同一個執行者連擋 3 次後放行。其他 subagent 不受影響。設 `JILL425_STOP_CHECK=off` 可關掉。
 - **本機檔案**：第一次用 task 時建立 `~/.claude/task-backends/projects.md`（每個專案的 task 放在哪）；用 `/jill425:rule-enforce` 新增全域規則時寫進 `~/.claude/enforcement.md`。兩者只存在你的機器上。
@@ -65,14 +65,16 @@ claude plugin install jill425@jill425
 
 - **兩種跑法，同一套步驟**：`/jill425:task-dev` 在你面前做一張單；`/jill425:task-multi-run` 依序把待辦派出去（相依已完成者優先、編號小的優先），每張由一個 subagent 照 `task-dev` 做，主線只選單、選模型、轉達問題與彙總，連跑一晚 context 也不會越堆越長。
 - **落單前審查**：`/jill425:task-plan` 寫完草稿後，審查者同時從資料、影響、驗收三個面向對照 code（調查、效能、原型單再加「深度」：比對專家會用的原始資料、方法與外部證據；新增或改變 API、資料表、排程、畫面時再加「前例」：逐項對照 repo 裡最相近的既有同類，日期格式、型別、回應樣式、命名、頻次跟過去一致），查得到答案的缺口直接補進單，要你決定的一次問完才落單。
-- **開發中就檢查**：每個 commit 後在背景跑專案的 DoD 指令；每個切片結束，`jill425:check-plan` 在背景拿 diff 跟單比對，列出單上沒要求的 code 與還沒寫的要求。
+- **開發中就檢查**：每個 commit 後跑專案的 DoD 指令；每個切片結束，`jill425:check-plan` 在背景拿 diff 跟單比對，列出單上沒要求的 code 與還沒寫的要求。
 - **做事與審查分離**：送驗前的收尾審查（`code-review`、對照開發原則、找可刪的部分）交給新派的 subagent，執行者不評自己的 diff。驗收交給隔離的 `jill425:task-tester`，依單上的 `## Test 方法` 判定，用跟執行者不同的模型；沒過就由同一個執行者原地修，最多 3 輪。單上沒要求的 code 不影響判定，列出來由你決定刪或留。
 - **目標單**：要讓一個狀態一直維持（測試全綠、錯誤數不超過 N）時，用 `/jill425:task-plan` 開目標單，寫明量測指令與達成條件、允許改動的路徑、開單上限。你核可一次後，`/jill425:task-multi-run` 在沒有可做的單時自己量測、從原始資料開子單並做完，直到達成、沒有改善或用完上限；每張子單照常驗收，彙總列出開了哪些。目標單本身不驗收，由你手動轉完成。
 - **需要你決定就停下來問**：破壞性操作、會改變行為或資料語意的發現、驗收 3 輪仍未過。無人值守時沒有人能回答，這張單記為卡住，連同相依它與受同一個決定影響的單一起跳過。
 - **決策紀錄**：選單、跳過、換方向、需要判斷的驗收結論，各記一行到 git 目錄下的 `jill425/decisions.tsv`，早上看得到每個決定的理由。跑完有卡住的單時，彙總會建議用 `/jill425:task-reflect` 回顧。
 - **PR／MR 不自動 merge**：完成後照團隊流程 merge；CI 紅燈與 review 留言目前由人處理，彙總會列出待處理的 PR／MR。下一張相依於還沒 merge 的單時，疊在它的分支上做。專案 `CLAUDE.md` 寫明「完成即自動 merge」時才由 agent merge。
+- **一張單一個 worktree**：issue 後端的單各自在專案的 `.claude/worktrees/<編號>-<slug>` 做，從最新的整合分支切出；主目錄留給你，你還沒 commit 的改動不會被帶進單。
+- **完成之後**：只能在部署後驗的條件列在〈部署後確認〉，結果寫回單上才關 issue；你說「#N 已經部署了」，agent 會代跑唯讀的那幾條。`scripts/tasks.py cleanup` 列出已關閉的單留下的鎖檔、worktree、本機分支與清掉的指令，只列不刪。
 - **先讀 code**：建單、實作、驗收、解釋 code 之前，都先讀目前分支上實際的檔案，結論附 `檔案:行`；單上的描述、文件、記憶只當線索，對不上以 code 為準。
-- **測試要有鑑別力**：拿掉這張單的實作，新增的測試必須紅；放回必須綠。pytest 專案用 `scripts/verify-tdd.py` 自動驗，其他測試框架照 `contract/tdd-evidence.md` 的手動步驟驗。
+- **測試要有鑑別力**：拿掉這張單的實作，新增的測試必須紅；放回必須綠。pytest 專案用 `scripts/verify-tdd.py` 自動驗，其他測試框架照 `contract/tdd-evidence.md` 的手動步驟驗。單上要求維持不變的行為，釘它的守門測試在基底本來就會過，由驗收者指名並對到單上的一句。
 - **改到介面就在真實介面上驗**：單會改變 CLI、API 或畫面時，驗收條件至少一條實際跑那個介面（專案有 `verify-<app>` 就用它），不只看單元測試。沒有這一條的單，驗收者會在缺漏裡列出。
 
 完整規則見 `contract/task-contract.md`，以及它開頭列出的幾份分檔。
@@ -151,12 +153,13 @@ Notion 相關 skill 需要接上 Notion MCP；資料庫以名稱搜尋，找不�
 | `scripts/log-decision.sh` | 決策紀錄：無人值守時每個重要決定記一行 |
 | `scripts/find-backend.sh` | 認後端：在本機登記表找目前 repo 那一列 |
 | `scripts/task-lock.sh` | 單的鎖檔：避免兩個 session 同時做同一張單 |
-| `hooks/` | agent commit 格式檢查、破壞性指令先問人、派執行者不帶 name（`agent-name-check.sh`）、執行者不提早結束回合（`executor-stop-check.sh`） |
+| `scripts/tasks.py` | 每張單現在的狀態（`list`）、已關閉的單可以清的東西（`cleanup`，只列不刪）、清決策紀錄（`prune-decisions`）；支援 local-files 與 gitlab-issues |
+| `hooks/` | agent 的 stage 與 commit 格式檢查、破壞性指令先問人、派執行者不帶 name（`agent-name-check.sh`）、執行者不提早結束回合（`executor-stop-check.sh`） |
 | `GLOSSARY.md`、`docs/adr/`、`CLAUDE.md` | 用詞、設計決定、維護這個 repo 的規則 |
 | `skills/`、`agents/` | 各 skill 與 tester、watcher 兩個 agent |
 | `tests/e2e/` | 端到端測試；改了 skill、agent 或契約之後跑一次 |
 | `tests/ablation/` | 拿掉一項（例如 `principles.md`）再跑端到端場地，用數字與盲測審查跟沒拿掉的比 |
-| `tests/hooks/` | `hooks/` 各支 hook 的回歸案例；改了 `hooks/` 之後跑 |
+| `tests/hooks/` | `hooks/` 與 `scripts/` 各支的回歸案例；改了它們之後跑 |
 
 ## 搭配
 
@@ -173,13 +176,13 @@ claude plugin marketplace add jill425/skills
 claude plugin install jill425@jill425
 ```
 
-Requires `git`, `bash` (macOS/Linux; WSL on Windows), and `jq`. Issue backends need `gh` (GitHub) or `glab` (GitLab). `verify-tdd.py` needs Python 3.
+Requires `git`, `bash` (macOS/Linux; WSL on Windows), and `jq`. Issue backends need `gh` (GitHub) or `glab` (GitLab). `verify-tdd.py` and `tasks.py` need Python 3.9+.
 
 **What it changes**
 
 - No rules are injected into every session. Rules live under `contract/`, and each skill reads only the files it needs when it starts; only each skill's one-line description stays loaded so Claude knows when to invoke it.
-- Checks the format of commits the agent makes and asks it to amend when they don't match. Your manual commits and git config are untouched. Opt out with `JILL425_COMMIT_CHECK=off` in a settings `env` block.
-- Asks before the agent runs `rm -rf`, `git push --force`, `git reset --hard`, deletes a branch, or sends a SQL write or DDL statement through an MCP tool named after a database engine (`hooks/guard.sh`). In unattended `claude -p` runs these calls are denied and the ticket is marked stuck. `rm -rf` under the scratchpad or temp directories is allowed. It matches common spellings only: it is a tripwire, not a security boundary, and database CLIs run through Bash (`psql`, `sqlcmd`) are not covered. Opt out with `JILL425_GUARD=off`.
+- In projects registered with a task backend, keeps the agent's commits to the ticket's own files and in the contract's format (`hooks/commit-check.sh`): staging everything at once (`git add -A`, `git add .`, `git commit -a`) is denied with a hint to stage by path, and a commit whose message doesn't match is sent back for an amend. Scratchpad and temp directories are exempt from the staging check (`JILL425_STAGE_CHECK=off` turns it off). Your manual commits and git config are untouched. Opt out of both with `JILL425_COMMIT_CHECK=off` in a settings `env` block.
+- Asks before the agent runs `rm -rf`, `git push --force`, `git reset --hard`, deletes a branch, or sends a SQL write or DDL statement through an MCP tool named after a database engine (`hooks/guard.sh`). In unattended `claude -p` runs these calls are denied and the ticket is marked stuck. In `bypassPermissions` mode there is no prompt either: the call is denied and the agent is told to ask you to run it yourself. `rm -rf` under the scratchpad or temp directories is allowed. It matches common spellings only: it is a tripwire, not a security boundary, and database CLIs run through Bash (`psql`, `sqlcmd`) are not covered. Opt out with `JILL425_GUARD=off`.
 - Blocks an Agent call that dispatches a task-dev implementer or a goal-ticket opener with a `name` (`hooks/agent-name-check.sh`). With agent teams on, a named subagent becomes a teammate, and the reviewers and attackers it dispatches fail to hand back or report to the main thread instead (`docs/adr/0009-executor-no-name.md`). Opt out with `JILL425_NAME_CHECK=off`.
 - Stops a task-dev implementer from handing back or ending its turn without its hand-back report (`hooks/executor-stop-check.sh`): it is told to wait for tests in the foreground and finish first, and is let go after 3 blocks in a row. Other subagents are unaffected. Opt out with `JILL425_STOP_CHECK=off`.
 - Keeps two local files: `~/.claude/task-backends/projects.md` (where each project's tasks live) and, if you use `/jill425:rule-enforce`, `~/.claude/enforcement.md`.
@@ -198,6 +201,7 @@ Start with `/jill425:start` (manual only): give it a request, a bug report, or "
 4. A goal ticket keeps a measurable state true (tests green, error count under N): it names a measurement command, a success condition, the paths changes may touch, and caps on how many tickets may be opened. Once you approve it, `/jill425:task-multi-run` measures it when the backlog is empty, opens and completes sub-tickets on its own until the goal is met, stops improving, or hits a cap, and lists what it opened in the summary. Each sub-ticket is verified as usual; you close the goal ticket yourself.
 5. Each notable decision (picking, skipping, changing course, judgment calls in verification) is logged to `jill425/decisions.tsv` in the git directory. `/jill425:task-reflect` reviews a run and proposes skill or rule edits, applied only with your approval.
 6. PRs/MRs are not merged automatically unless the project's `CLAUDE.md` says so; CI failures and review comments are left to you. A ticket that depends on an unmerged one is stacked on its branch.
+7. With an issue backend, each ticket gets its own worktree under `.claude/worktrees/`, cut from the latest integration branch, so your uncommitted changes in the main checkout never end up in a ticket. Criteria that can only be checked after deployment are listed on the ticket, and the issue stays open until their results are written back. `scripts/tasks.py` lists every ticket's current state and, for closed tickets, the leftover locks, worktrees and local branches with the command to remove each; it never deletes anything itself.
 
 Every piece of work gets a ticket (feature, bug, investigation, performance, prototype, or goal), and the ticket is the tracking record: deviations from the planned approach and design choices are written on it, so the ticket and the code never silently diverge.
 

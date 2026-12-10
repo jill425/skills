@@ -15,3 +15,5 @@
 | [0007](0007-guard-hook-ask.md) | 破壞性操作用 PreToolUse hook 回 ask | 採用 |
 | [0008](0008-editable-issue-body.md) | issue 後端的 body 可以改，改的時候留規劃更新 | 採用 |
 | [0009](0009-executor-no-name.md) | 派執行者不帶 name，執行者在前景等結果 | 採用 |
+| [0010](0010-worktree-per-ticket.md) | issue 後端的單各自在固定位置的 worktree 做，commit 只收指名的檔 | 採用 |
+| [0011](0011-derived-state-script.md) | 單的狀態用腳本推導，驗收結果記驗收版本，清理只列不刪 | 採用 |

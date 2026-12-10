@@ -24,7 +24,8 @@ glab issue create -R <task 位置> -t "<動詞開頭的標題>" --description-fi
 
 - `--description-file` 才是讀檔旗標（`-F` 在 glab 是 `--output` 格式，不是 file）。
 - `--yes` 免互動確認；少了它會卡在提示上。
-- 與既有 issue 相連加 `--linked-issues <iid>`。
+- 相依寫在 body 最後一行：`Depends on #<iid>`（多張用逗號隔開，只記真正的前置）。沒有這一行的舊單，相依讀本文。
+- 與既有 issue 相連加 `--linked-issues <iid>`：它是沒有方向的導覽連結，不代表相依。
 - 目標單（契約 `../ticket-kinds.md`〈目標〉）的標題前綴「目標：」，例如 `目標：讓測試保持全綠`；其他單的標題不用這個前綴。
 - body 就是契約的四段，不加 frontmatter；編號由 GitLab 給（iid），不自訂。
 
@@ -45,6 +46,7 @@ glab issue note <iid> -R <task 位置> -m "## 驗收結果
 | 規劃更新 | `## 規劃更新`，每次改 body 一則 |
 | 結論 | `## 結論`（調查、效能、原型單），最新一則為準 |
 | 驗收結果 | `## 驗收結果` |
+| 部署後確認 | `## 部署後確認`，每次一則：條件原文、跑的指令與輸出、誰跑的 |
 
 本後端的軌跡是綁在 iid 上的分支、MR 與 commit，改了什麼看 diff。
 
@@ -57,28 +59,35 @@ glab issue note <iid> -R <task 位置> -m "## 驗收結果
 | 契約狀態 | 怎麼看 |
 |----------|--------|
 | 待辦 | issue 仍 open、尚無對應分支或 MR，也沒有標「完成」的驗收結果 |
-| 執行中 | 已切到該 issue 的分支 |
-| 待測 | 已開 MR |
-| 修正重做 | 最新的驗收結果 comment 判定未過——在同一條分支繼續修 |
-| 完成 | 最新的驗收結果 comment 標明「完成」；MR merge 後 issue 自動 close |
+| 執行中 | 該 issue 的分支已存在（本機或遠端），還沒開 MR |
+| 待測 | 已開 MR，而且還沒有驗收結果，或最新的驗收結果判定未過之後分支又有 commit（HEAD 跟它記的驗收版本不同） |
+| 修正重做 | 最新的驗收結果 comment 判定未過，分支還停在它記的驗收版本——在同一條分支繼續修 |
+| 完成 | 最新的驗收結果 comment 標明「完成」；MR merge 後 issue 自動 close（要等部署後確認才關的單見 §6） |
 | 目標單 | 標題前綴「目標：」；open 期間都在待辦，不開分支、不派執行者，由 `jill425:task-multi-run` 處理；使用者手動 close 即完成，不需驗收結果 |
 
-**現在在做哪一張，看當前 git 分支名帶的 iid**（`git branch --show-current`）。
+**現在在做哪一張，看所在 worktree 的分支名帶的 iid**（`git branch --show-current`）。
 
 ## 5. 完成是什麼動作
 
 驗收全條通過時，驗收者追加標明「完成」的驗收結果 comment。設定自動 merge 時（見契約〈生命週期〉），pipeline 全綠後照專案既有的方式 merge：看最近一個已 merge 的 MR 的 `squash`（`glab api 'projects/:id/merge_requests?state=merged&target_branch=<整合分支>&per_page=1'`），是 `true` 或還沒有前例時用 `glab mr merge <mr_iid> --squash --yes`，是 `false` 時用 `glab mr merge <mr_iid> --yes`；有衝突或 pipeline 紅燈時不 merge，記在單上並當作卡住。
 
-**相依的前一張已完成、但 MR 還沒 merge**：新分支從前一張的分支切出，MR 目標設為前一張的分支（`-b <前一張的分支>`）；前一張 merge 後，把目標改回整合分支：`glab mr update <mr_iid> --target-branch <整合分支>`。
+**相依的前一張已完成、但 MR 還沒 merge**：新分支從前一張的分支切出，MR 目標設為前一張的分支（`-b <前一張的分支>`），這張單的基底也是它（`../tdd-evidence.md`〈基底〉）；前一張 merge 後，把目標改回整合分支：`glab mr update <mr_iid> --target-branch <整合分支>`。
 
 ## 6. 命名與關聯慣例
 
-- **一張 issue 一條分支一個 MR**：`git switch -c <iid>-<slug>`。
+- **一張 issue 一條分支、一個 worktree、一個 MR**。開工時從最新的整合分支切出，放在專案的 `.claude/worktrees/`：
+  ```bash
+  git fetch origin
+  git worktree add -b <iid>-<slug> .claude/worktrees/<iid>-<slug> origin/<整合分支>
+  ```
+  - 整合分支看登記表的「整合分支」欄；空白時看最近合併的 MR 方向（`glab mr list --merged -P 3`），並補進登記表。
+  - 這張單之後的指令都在這個 worktree 裡跑，主目錄留給使用者。接手既有的單時 worktree 已存在就直接用；只有分支時 `git worktree add .claude/worktrees/<iid>-<slug> <iid>-<slug>`。
+  - `.claude/worktrees/` 與 worktree 的補件（複製的 `.env`、symlink）在 `git status` 看得到時，寫進 `$(git rev-parse --git-common-dir)/info/exclude`。
 - **分支上的每個 commit 開頭帶 `#<iid>`**（契約〈git commit〉的格式），iid 就是分支名前綴那個號：
   ```
   #21 feat(auth): add login endpoint
   ```
-- MR 標題比照 commit 格式（**同樣帶 `#<iid>` 開頭**）；描述寫這條分支做了什麼，並連回 issue（issue 在別的 repo 時寫 `Closes <group/project>#<iid>`）：
+- MR 標題比照 commit 格式（**同樣帶 `#<iid>` 開頭**）；描述寫這條分支做了什麼，並連回 issue（issue 在別的 repo 時寫 `Closes <group/project>#<iid>`）。單要等部署後確認才關時（判準在契約〈生命週期〉的部署後確認），把 `Closes` 換成 `Related to`：merge 不會關 issue。
   ```bash
   git push -u origin <iid>-<slug>
   glab mr create -b <整合分支> -t "#<iid> <type>(<scope>): <subject>" -d "<做了什麼>
@@ -86,5 +95,4 @@ glab issue note <iid> -R <task 位置> -m "## 驗收結果
   Closes #<iid>" --yes
   ```
   **MR 標題帶編號是 squash 後 commit 帶得到編號的唯一保證**：GitLab squash 的預設訊息取自 MR 標題，標題漏了編號，整合分支上留下的那顆 squash commit 就追不回 issue。用 merge commit 的專案靠每個 commit 的 `#<iid>` 前綴追溯。
-  **`-b` 不可省**：沒帶目標分支時 `glab` 用 repo 的**預設分支**，而那未必是實際的整合分支（常見情況：預設分支是 `main`、整合分支是 `develop`）。不確定就看既有 MR 的方向：`glab mr list --merged -P 3`。開錯的補救：`glab mr update <mr_iid> --target-branch <整合分支>`。
-- 相依關係走 GitLab 的 related issues（`--linked-issues`），不自訂欄位。
+  **`-b` 不可省**：沒帶目標分支時 `glab` 用 repo 的**預設分支**，而那未必是實際的整合分支（常見情況：預設分支是 `main`、整合分支是 `develop`）。開錯的補救：`glab mr update <mr_iid> --target-branch <整合分支>`。

@@ -12,7 +12,7 @@ disable-model-invocation: true
 
 - **專案規則**：專案根目錄有沒有 `CLAUDE.md`，裡面有沒有測試指令或 DoD。
 - **task 後端**：照契約〈Task 後端〉的查法查登記表有沒有這個專案。沒有就先不查待辦，後續的 skill 會問 task 放在哪。
-- **待辦**：有登記時，依 adapter 列出待辦、執行中、修正重做的單（契約：`${CLAUDE_PLUGIN_ROOT}/contract/task-contract.md`）；目標單另列，不算可做的單。
+- **待辦**：有登記時，跑 `${CLAUDE_PLUGIN_ROOT}/scripts/tasks.py list` 列出待辦、執行中、修正重做的單（它不支援的後端照 adapter 列；契約：`${CLAUDE_PLUGIN_ROOT}/contract/task-contract.md`）；目標單另列，不算可做的單。
 
 ## 2. 歸類使用者的話
 
@@ -30,6 +30,7 @@ disable-model-invocation: true
 | 問會壞到哪 | 想知道改某個 API 欄位、schema、共用模組會影響誰 | `jill425:code-impact`，不開單 |
 | 先設計介面 | 只想先定跨模組的介面或架構，還不實作 | `jill425:code-design`，不開單 |
 | 同一種錯又出現 | 「又犯了」「每次都要提醒」，或要把某條規則做成檢查 | `jill425:rule-enforce` |
+| 部署後確認 | 「#N 已經部署了」「幫我跑部署後確認」 | `jill425:task-multi-run`〈部署後確認〉 |
 | 回顧 | 「回顧」「這次學到什麼」，或剛跑完一輪 | `jill425:task-reflect` |
 
 判斷規則：

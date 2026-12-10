@@ -69,3 +69,4 @@ description: 回顧：一輪 task-multi-run 跑完，或使用者要回顧這次
 - **改了**：每個檔一行，說明改了什麼。
 - **轉 rule-enforce**：清單。
 - **不採納**：一條一行，附理由。
+- **可以清的**：`${CLAUDE_PLUGIN_ROOT}/scripts/tasks.py cleanup --decisions` 列出的項目與指令，原樣附上；回顧跑完，已完成的單的決策紀錄可以清了。

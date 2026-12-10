@@ -57,7 +57,10 @@ _避免_：把兩者混用。前者是交回結果，後者是無人值守時的
 **決策紀錄**：`scripts/log-decision.sh` 寫在 git 目錄下的 `jill425/decisions.tsv`，記流程上的決定。不進版控。
 _避免_：用「決策紀錄」指〈決策〉執行備註。
 
-**基底**：算「這張單的 diff」的起點。local-files 是這張單第一個 `#<id>` commit 的上一個 commit；issue 後端是與整合分支的 merge-base。定義在 `contract/tdd-evidence.md`。
+**基底**：算「這張單的 diff」的起點。local-files 是這張單第一個 `#<id>` commit 的上一個 commit；issue 後端是與這張單 PR／MR 目標分支的 merge-base。定義在 `contract/tdd-evidence.md`。
+**整合分支**：issue 後端的單要併進去的那條分支，記在登記表；task 分支與 worktree 從它切出（adapter §6）。
+**守門測試**：釘住單上要求維持不變的行為的新測試，在基底本來就會過；反向驗證用 `--pins` 指名，由驗收者對到單上的一句（`contract/tdd-evidence.md`）。
+**驗收版本**：一筆驗收結果驗的是哪個 commit，寫在驗收結果開頭；issue 後端靠它分辨修正重做與待測（adapter §4）。
 
 **證據等級**：推測、指認、推演、跑過、重現五級（契約〈執行期產出〉）。
 **漏網原因**：bug 單 `## 背景` 的一項：之前的測試與驗收為什麼沒抓到這個錯、同一個錯的假設還用在哪（`ticket-kinds.md`〈bug〉）。
@@ -65,6 +68,7 @@ _避免_：用「決策紀錄」指〈決策〉執行備註。
 
 **部署前提**：`## 做法` 裡 merge 或部署時要人做的操作、部署後怎麼確認、不可逆的變更怎麼退。執行者交回時補上 diff 實際帶來的，附在 PR／MR 描述。
 **〔部署後〕**：Test 方法開頭的標記，表示只能在部署後的環境驗。驗收者不判定，連同部署前提列進〈部署後確認〉（契約〈Test 方法〉）。
+**部署後確認**：驗收結果裡交給 merge 與部署的人的那一段；每條的結果寫回單上；Test 方法有〔部署後〕或〔部署前，人工〕條件的 issue 等結果都寫回才關（契約〈生命週期〉）。
 **〔部署前，人工〕**：Test 方法開頭的標記，表示本機重現不了、merge 前要由人在目標環境跑一條唯讀指令確認的前提。驗收者不判定，列在〈部署後確認〉最前（契約〈Test 方法〉）。
 
 ## 其他
@@ -72,7 +76,7 @@ _避免_：用「決策紀錄」指〈決策〉執行備註。
 **照抄者**：設計時假設的下一個改 code 的人：只看得到自己打開的檔、照抄最近的例子、走最短能編譯的路（`contract/principles.md`）。
 **後端**：單存在哪裡：`github-issues`、`gitlab-issues`、`local-files`。
 **adapter**：每種後端怎麼存取的說明檔，在 `contract/backends/`。
-**登記表**：本機的 `~/.claude/task-backends/projects.md`，記每個專案用哪個後端。用 `scripts/find-backend.sh` 查。
+**登記表**：本機的 `~/.claude/task-backends/projects.md`，記每個專案用哪個後端、issue 後端的整合分支。用 `scripts/find-backend.sh` 查。
 **絆線**：只比對常見寫法的檢查（`hooks/guard.sh`），用來提醒，換個寫法就繞得過。
 **安全邊界**：繞不過的限制：沙箱、權限規則、帳號權限。
 _避免_：把絆線說成安全邊界。
