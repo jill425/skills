@@ -38,6 +38,8 @@ description: 改動影響面（blast radius）：改到 API 欄位、DB schema �
 
 ## 交回
 
+給使用者看的內容照 `${CLAUDE_PLUGIN_ROOT}/contract/task-contract.md`〈寫給人看的文字〉寫。
+
 - **改了什麼**：含不明顯的部分。
 - **安全是因為**：那個事實、證據等級、證明輸出；證不出來寫「未證明」。
 - **風險**：怎麼壞、`file:line`、機率與代價、怎麼驗；重要的附證明輸出。

@@ -1,11 +1,11 @@
 ---
-name: check-plan
+name: slice-check
 description: 計畫對照：拿一張單和一個 commit 比對，列出「寫了但單上沒要求」與「單上要求但還沒寫」。開發中每個切片結束時在背景跑。
 context: fork
-agent: jill425:task-watcher
+agent: jill425:task-checker
 ---
 
-# jill425:check-plan — 單和 code 對得上嗎
+# jill425:slice-check — 單和 code 對得上嗎
 
 參數：`$ARGUMENTS`（單號、commit sha）。
 

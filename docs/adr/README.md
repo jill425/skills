@@ -7,7 +7,7 @@
 | 編號 | 決定 | 狀態 |
 |---|---|---|
 | [0001](0001-different-model-checkers.md) | 檢查的一方用跟執行者不同的模型 | 採用 |
-| [0002](0002-dispatch-watchers-directly.md) | 計畫審查直接派 task-watcher，不叫用 plan-review skill | 採用 |
+| [0002](0002-dispatch-checkers-directly.md) | 計畫審查直接派 task-checker，不叫用 draft-review skill | 採用 |
 | [0003](0003-reverse-verify-tests.md) | 用拿掉實作的反向驗證判斷測試有沒有鑑別力 | 採用 |
 | [0004](0004-local-registry.md) | 後端登記表只存在本機 | 採用 |
 | [0005](0005-subagent-depth-limit.md) | subagent 層數限制寫在契約裡 | 採用 |
@@ -17,3 +17,5 @@
 | [0009](0009-executor-no-name.md) | 派執行者不帶 name，執行者在前景等結果 | 採用 |
 | [0010](0010-worktree-per-ticket.md) | issue 後端的單各自在固定位置的 worktree 做，commit 只收指名的檔 | 採用 |
 | [0011](0011-derived-state-script.md) | 單的狀態用腳本推導，驗收結果記驗收版本，清理只列不刪 | 採用 |
+| [0012](0012-ticket-tier.md) | 檢查的份量在開單時定成檔次，寫在單上 | 採用 |
+| [0013](0013-backout-on-the-ticket.md) | 會部署的單在建單時寫退路，沒有就照實寫沒有 | 採用 |

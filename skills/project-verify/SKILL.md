@@ -1,10 +1,10 @@
 ---
-name: project-harness
+name: project-verify
 description: 替專案產生 verify-<app> skill：啟動真實 app、像使用者一樣操作、留下證據。
 disable-model-invocation: true
 ---
 
-# jill425:project-harness — 產生專案的驗證 skill
+# jill425:project-verify — 產生專案的驗證 skill
 
 測試證明函式對；這個 skill 證明使用者看到的對：啟動真的 app、照使用者的路徑操作、留下證據。產出寫給下一個 agent 看——它會在任務中途、從沒看過這個 app 的情況下讀它。產出放在專案 repo，與隊友共用：不寫本機絕對路徑、不寫密鑰（環境變數指向 `.env.example`）。
 
