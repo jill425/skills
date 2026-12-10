@@ -3,15 +3,18 @@
 
 用法：
   verify-tdd.py --id 12                    # local-files：基底＝第一個 `#12 ` commit 的 parent
-  verify-tdd.py --base origin/develop      # issue 後端：基底＝與整合分支的 merge-base（給遠端追蹤分支，本機的常落後）
+  verify-tdd.py --base origin/develop      # issue 後端：基底＝與 PR／MR 目標分支的 merge-base（給遠端追蹤分支，本機的常落後）
   選項：--repo DIR  --workdir DIR  --copy PATH（可重複，未進版控但測試要用的檔）
         --runner "uv run pytest"（預設）
+        --pins NAME（可重複）：守門測試，釘的是單上要求維持不變的行為，拿掉實作照樣過是預期的
 
 exit code：0 通過／1 未過／2 通過但有項目需人工看／3 無法驗證（環境）
 拿掉實作後測試無法收集時（新模組、新函式被 import），改用 stub 再驗一次：實作檔放回，
 只把這張單新增或改過的函式本體換成 `return None`。
 參數化測試逐個參數看：拿掉實作後只有部分參數斷言失敗時，列出照樣過的參數請人工看。
+有實作時被 skip 的測試、--pins 指名而且拿掉實作照樣過的守門測試，都列為需人工看。
 v1 只支援 pytest；「新增的測試」以 `def test_*` 名稱比對基底版本，既有測試改了斷言不在檢查範圍。
+本體與基底某個測試相同的（改名、搬到別的檔）是既有測試，不列入。
 """
 import argparse
 import ast
@@ -33,6 +36,9 @@ PASS, FAIL, MANUAL, UNVERIFIABLE = 0, 1, 2, 3
 ANY_GREEN_FIRST = ("passed", "skipped", "error", "failure")
 ANY_RED_FIRST = ("failure", "error", "passed", "skipped")
 SURVIVED = "⚠ 參數 "
+PINNED = "⚠ 守門測試"
+SKIPPED = "⚠ 有實作時被 skip"
+NO_STUB = (SURVIVED, PINNED, SKIPPED)
 
 
 def git(repo, *args, check=True):
@@ -81,8 +87,43 @@ def new_test_names(repo, base, head, path):
     return sorted(set(after) - set(TEST_DEF.findall(before)))
 
 
+def test_shapes(src):
+    """{測試名: {去掉名稱後的樣子}}：參數、decorator 與本體。同名的測試（不同類別）各算一個；解析不了回空。"""
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return {}
+    shapes = {}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
+            shape = ast.dump(ast.Module(body=[node.args, *node.decorator_list, *node.body], type_ignores=[]))
+            shapes.setdefault(node.name, set()).add(shape)
+    return shapes
+
+
+def carried_over(repo, base, head, changes, new_tests):
+    """新增的測試裡，本體跟基底某個已經不在原處的測試相同的：[(path, name)]。基底只看這張單改過或刪掉的測試檔。"""
+    before = set()
+    for status, path in changes:
+        if status != "A" and TEST_FILE.search(path):
+            still = test_shapes(git(repo, "show", f"{head}:{path}", check=False)) if status != "D" else {}
+            for name, shapes in test_shapes(git(repo, "show", f"{base}:{path}", check=False)).items():
+                before |= shapes - still.get(name, set())
+    found = []
+    for path, names in new_tests.items():
+        shapes = test_shapes(git(repo, "show", f"{head}:{path}"))
+        found += [(path, n) for n in names if shapes.get(n) and shapes[n] <= before]
+    return found
+
+
 def module_of(path):
     return path[:-3].replace("/", ".")
+
+
+def spellings(module):
+    """junit 的 classname 相對 pytest 的 rootdir；設定檔在子目錄時比 repo 相對路徑短，由長到短試。"""
+    parts = module.split(".")
+    return [".".join(parts[i:]) for i in range(len(parts))]
 
 
 def run_pytest(runner, wt, files, xml_path):
@@ -111,12 +152,16 @@ def parse_junit(xml_path):
 
 def hits_for(results, module, name):
     """這個測試函式的每個案例（參數化時一個參數一筆）：[(含參數 id 的 name, outcome)]。"""
-    return [(n, o) for (cls, n), o in results.items()
-            if n.split("[")[0] == name and (cls == module or cls.startswith(module + "."))]
+    for mod in spellings(module):
+        hits = [(n, o) for (cls, n), o in results.items()
+                if n.split("[")[0] == name and (cls == mod or cls.startswith(mod + "."))]
+        if hits:
+            return hits
+    return []
 
 
 def outcome_for(results, broken, module, name, order=ANY_GREEN_FIRST):
-    if module in broken:
+    if broken.intersection(spellings(module)):
         return "collect-error"
     hits = [o for _, o in hits_for(results, module, name)]
     if not hits:
@@ -192,7 +237,7 @@ def judge_stubbed(rows, stubbed):
     out, levels = [], {PASS}
     for path, name, r, h, verdict in rows:
         level = FAIL if verdict.startswith("✗") else PASS if verdict == "✓" else MANUAL
-        if level == MANUAL and not verdict.startswith(SURVIVED):
+        if level == MANUAL and not verdict.startswith(NO_STUB):
             s = outcome_for(*stubbed, module_of(path), name)
             r = f"{r}；stub：{s}"
             if s == "failure":
@@ -204,7 +249,7 @@ def judge_stubbed(rows, stubbed):
     return out, FAIL if FAIL in levels else max(levels)
 
 
-def judge(new_tests, head, reverted):
+def judge(new_tests, head, reverted, pins=()):
     rows, levels = [], {PASS}
     for path, names in new_tests.items():
         mod = module_of(path)
@@ -213,10 +258,14 @@ def judge(new_tests, head, reverted):
             r = outcome_for(*reverted, mod, name)
             cases = hits_for(reverted[0], mod, name)
             survived = sorted(n for n, o in cases if o == "passed")
-            if h != "passed":
+            if h == "skipped":
+                verdict, level = f"{SKIPPED}：這個環境沒跑到它。補齊環境重跑，或在證據行寫明跑不了的原因", MANUAL
+            elif h != "passed":
                 verdict, level = f"✗ 有實作卻沒綠（{h}）", FAIL
             elif r == "failure":
                 verdict, level = "✓", PASS
+            elif r == "passed" and name in pins:
+                verdict, level = f"{PINNED}：拿掉實作照樣過。在證據行寫它釘的是單上哪一句要求維持不變的行為", MANUAL
             elif r == "passed" and any(o == "failure" for _, o in cases) and all("[" in n for n in survived):
                 r = "部分 failure"
                 verdict, level = f"{SURVIVED}{'、'.join(survived)} 拿掉實作照樣過，其餘參數斷言失敗；請人工看這些參數釘的是不是既有行為", MANUAL
@@ -252,7 +301,13 @@ def verify(args, repo, workdir):
     tests = [p for s, p in changes if s != "D" and TEST_FILE.search(p)]
     impl = [(s, p) for s, p in changes if not TEST_SIDE.search(p)]
     new_tests = {p: n for p in tests if (n := new_test_names(repo, base, head_sha, p))}
+    moved = carried_over(repo, base, head_sha, changes, new_tests)
+    new_tests = {p: kept for p, names in new_tests.items() if (kept := [n for n in names if (p, n) not in moved])}
     print(f"基底 {base[:8]}　驗收版本 {head_sha[:8]}　實作檔 {len(impl)} 個　測試檔 {len(tests)} 個　新增測試 {sum(map(len, new_tests.values()))} 個")
+    if moved:
+        print("不列入（本體與基底的既有測試相同，是改名或搬移）：" + "、".join(f"`{p}::{n}`" for p, n in moved))
+    for name in sorted(set(args.pins) - {n for names in new_tests.values() for n in names}):
+        print(f"⚠ --pins 的 `{name}` 不是這張單新增的測試，忽略")
     if not new_tests:
         print("⚠ 這張單沒有新增 `def test_*`（可能只改了既有測試），請人工看")
         return MANUAL
@@ -274,8 +329,9 @@ def verify(args, repo, workdir):
             return UNVERIFIABLE
         remove_implementation(wt, base, impl)
         run_pytest(args.runner, wt, tests, workdir / "reverted.xml")
-        rows, code = judge(new_tests, head, parse_junit(workdir / "reverted.xml"))
-        if code == MANUAL and stub_implementation(wt, base, head_sha, impl):
+        rows, code = judge(new_tests, head, parse_junit(workdir / "reverted.xml"), args.pins)
+        wants_stub = any(v.startswith("⚠") and not v.startswith(NO_STUB) for *_, v in rows)
+        if wants_stub and stub_implementation(wt, base, head_sha, impl):
             run_pytest(args.runner, wt, tests, workdir / "stub.xml")
             rows, code = judge_stubbed(rows, parse_junit(workdir / "stub.xml"))
     finally:
@@ -299,6 +355,7 @@ def main():
     ap.add_argument("--workdir")
     ap.add_argument("--copy", action="append", default=[])
     ap.add_argument("--runner", default="uv run pytest")
+    ap.add_argument("--pins", action="append", default=[], metavar="NAME")
     args = ap.parse_args()
     repo = Path(git(args.repo, "rev-parse", "--show-toplevel").strip())
     workdir = Path(args.workdir or tempfile.mkdtemp(prefix="verify-tdd-")).resolve()

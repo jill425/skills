@@ -126,20 +126,31 @@ def test_script_stops_on_a_stale_local_base(stale_clone, tmp_path):
     assert "--base origin/main" in run.stdout
 
 
-def run_on_ticket(tmp_path, test_source):
-    """基底有 status()，這張單加上 400 的分支與 test_source 這份測試；回傳腳本的執行結果。"""
+HEADER = "import pytest\nfrom calc import status\n\n\n"
+NEW_TEST = 'def test_bad():\n    assert status(400) == "bad"\n'
+OLD_TEST = 'def test_ok():\n    assert status(200) == "ok"\n'
+
+
+def run_on_ticket(tmp_path, test_source, *extra, base_tests=None, keep_base_tests=False):
+    """基底有 status()（base_tests 給了就連同那份測試），這張單加上 400 的分支與 test_source 這份測試；回傳腳本的執行結果。"""
     repo = tmp_path / "repo"
     repo.mkdir()
     git(repo, "init", "-q", "-b", "main")
+    if base_tests:
+        (repo / "test_old.py").write_text(HEADER + base_tests)
     commit(repo, "calc.py", 'def status(code):\n    return "ok" if code == 200 else "other"\n', "base")
     git(repo, "switch", "-q", "-c", "feat")
+    if base_tests and keep_base_tests:
+        (repo / "test_old.py").write_text(HEADER + base_tests + "\n\ndef test_other():\n    assert status(1) == \"other\"\n")
+    elif base_tests:
+        (repo / "test_old.py").unlink()
     (repo / "calc.py").write_text(
         'def status(code):\n    if code == 400:\n        return "bad"\n    return "ok" if code == 200 else "other"\n'
     )
     commit(repo, "test_calc.py", "import pytest\nfrom calc import status\n\n\n" + test_source, "feat")
     return subprocess.run(
         [sys.executable, str(SCRIPT), "--base", "main", "--repo", str(repo), "--workdir", str(tmp_path / "w"),
-         "--runner", f"{sys.executable} -m pytest"],
+         "--runner", f"{sys.executable} -m pytest", *extra],
         capture_output=True, text=True,
     )
 
@@ -158,3 +169,43 @@ def test_script_flags_a_partly_surviving_parametrized_test(tmp_path):
     )
     assert run.returncode == vt.MANUAL, run.stdout + run.stderr
     assert "⚠ 參數 test_status[200-ok] 拿掉實作照樣過" in run.stdout
+
+
+def test_results_are_found_when_pytest_runs_from_a_subdirectory(tmp_path):
+    """pytest 設定檔在 backend/ 時，junit 的 classname 是 tests.test_calc，不帶 backend。"""
+    head = junit(tmp_path, "head.xml", [("test_status", "passed")])
+    reverted = junit(tmp_path, "reverted.xml", [("test_status", "failure")])
+    rows, code = vt.judge({"backend/" + PATH: ["test_status"]}, head, reverted)
+    assert code == vt.PASS, rows
+
+
+def test_script_leaves_out_an_existing_test_that_was_renamed_and_moved(tmp_path):
+    renamed = OLD_TEST.replace("test_ok", "test_ok_status")
+    run = run_on_ticket(tmp_path, NEW_TEST + "\n\n" + renamed, base_tests=OLD_TEST)
+    assert run.returncode == vt.PASS, run.stdout + run.stderr
+    assert "不列入" in run.stdout and "test_ok_status" in run.stdout
+
+
+def test_script_sends_a_pinned_guard_test_to_a_human(tmp_path):
+    run = run_on_ticket(tmp_path, NEW_TEST + "\n\n" + OLD_TEST, "--pins", "test_ok")
+    assert run.returncode == vt.MANUAL, run.stdout + run.stderr
+    assert "守門" in run.stdout and "stub" not in run.stdout
+
+
+def test_script_passes_a_pinned_test_that_fails_without_the_implementation(tmp_path):
+    run = run_on_ticket(tmp_path, NEW_TEST, "--pins", "test_bad")
+    assert run.returncode == vt.PASS, run.stdout + run.stderr
+
+
+def test_script_sends_a_test_skipped_at_head_to_a_human(tmp_path):
+    skipped = '@pytest.mark.skipif(True, reason="needs a service")\ndef test_remote():\n    assert status(400) == "bad"\n'
+    run = run_on_ticket(tmp_path, NEW_TEST + "\n\n" + skipped)
+    assert run.returncode == vt.MANUAL, run.stdout + run.stderr
+    assert "被 skip" in run.stdout and "有實作卻沒綠" not in run.stdout
+
+
+def test_script_still_fails_a_copy_of_a_test_that_stays_where_it_was(tmp_path):
+    copied = OLD_TEST.replace("test_ok", "test_ok_again")
+    run = run_on_ticket(tmp_path, NEW_TEST + "\n\n" + copied, base_tests=OLD_TEST, keep_base_tests=True)
+    assert run.returncode == vt.FAIL, run.stdout + run.stderr
+    assert "不列入" not in run.stdout
