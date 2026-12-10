@@ -38,6 +38,12 @@ ASK = [
     # 暫存目錄的例外不能用 .. 繞出去，也不能夾帶別的目標
     "rm -rf /tmp/../Users/x/Documents", f"rm -rf {SCRATCH}/../../../../Users/x", "rm -rf /tmp/a src",
     'rm -rf "/tmp/x"/../../Users/x', 'rm -rf "/tmp/my dir"',
+    # 整個暫存目錄不是「在暫存目錄裡」
+    "rm -rf /tmp", "rm -rf /tmp/", "rm -rf /private/tmp/*", "rm -rf /tmp/.*", f"rm -rf {SCRATCH}", "rm -rf /var/folders/xx/T",
+    # 變數只在看得出它的值、而且指到暫存目錄裡時才放行
+    "rm -rf $S", 'rm -rf "$DIR"', "S=/home/u/proj && rm -rf $S", "S=/tmp && rm -rf $S", "S=/tmp/x && rm -rf $S/../..",
+    "S=/tmp/x; S=/home/u; rm -rf $S", "S=$(pwd) && rm -rf $S", "S=/tmp/x && unset S && rm -rf $S/", "S=$HOME/x && rm -rf $S",
+    "S=/tmp/x && rm -rf $S $OTHER", "S=/tmp/x rm -rf $S/", "echo S=/tmp/x && rm -rf $S/",
 ]
 
 PASS = [
@@ -47,6 +53,9 @@ PASS = [
     "rm file.txt", "rm -r build", "rm -f a.log", "docker run --rm -it img",
     "rm -rf /tmp/x", f"rm -rf {SCRATCH}/atk-1", "rm -rf /var/folders/xx/T/build", "rm -rf /tmp/a /private/tmp/b",
     'rm -rf "/tmp/x"', "rm -rf '/tmp/x'",
+    # 同一個指令裡用字面路徑指定、只指定一次的變數，照它的值判斷
+    "S=/tmp/rv1 && git worktree add --detach $S/w HEAD && rm -rf $S", 'SP="/tmp/x"; cd repo; rm -rf "$SP"',
+    "S=/tmp/x && rm -rf ${S}/sub $S/other", f"W={SCRATCH}/vt-3\nuv run pytest -q\nrm -rf $W",
     # 引號或 Markdown 行內程式碼裡的文字是資料
     "grep -rn 'git push --force' docs", "for c in 'git push --force' '/bin/rm -rf /x'; do echo \"$c\"; done",
     "cat > README.md <<'EOF'\n執行 `rm -rf`、`git push --force`、`git reset --hard` 之前要求確認。\nEOF",
@@ -138,6 +147,12 @@ def test_deny_mode_refuses_instead_of_asking(decide):
 
 def test_bypass_permissions_refuses(decide):
     assert decide("git reset --hard", mode="bypassPermissions") == "deny"
+
+
+def test_reason_tells_what_to_do_when_no_prompt_will_come():
+    payload = {"tool_name": "Bash", "tool_input": {"command": "git branch -D feat"}}
+    assert "請使用者自己" in raw({**payload, "permission_mode": "bypassPermissions"})["permissionDecisionReason"]
+    assert "請使用者自己" not in raw(payload)["permissionDecisionReason"]
 
 
 def test_off_disables_the_guard(decide):

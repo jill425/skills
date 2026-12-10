@@ -25,11 +25,15 @@ else
   cmd=$(jq -r '.tool_input.command // ""' <<<"$input")
   scratch=$(jq -r '.scratchpad_dir // ""' <<<"$input")
 
+  # 在暫存目錄「裡面」才算：整個暫存目錄本身、或第一層只有萬用字元（/tmp/*）不算。
   is_temp() {
-    local p
-    [[ $1 == *..* ]] && return 1
+    local p first
+    [[ $1 == *..* || ${1%/} == "${scratch%/}" ]] && return 1
     for p in "$scratch" /tmp /private/tmp "${TMPDIR:-}"; do
-      [[ -n $p && ( $1 == "${p%/}" || $1 == "${p%/}"/* ) ]] && return 0
+      p=${p%/}
+      [[ -n $p && $1 == "$p"/* ]] || continue
+      first=${1#"$p"/}; first=${first%%/*}
+      case $first in *[!.*?]*) return 0 ;; esac
     done
     return 1
   }
@@ -55,8 +59,26 @@ else
     done
     (( r && f )) || return 1
     (( ${#targets[@]} )) || return 1
-    for a in "${targets[@]}"; do a=${a#[\"\']}; is_temp "${a%[\"\']}" || return 0; done
+    for a in "${targets[@]}"; do a=${a#[\"\']}; is_temp "$(expand "${a%[\"\']}")" || return 0; done
     return 1
+  }
+
+  # 目標開頭是 $VAR 或 ${VAR} 時換成它的值，條件是看得出值：同一個指令裡在指令開頭的位置指定、只指定一次、
+  # 值是不含 $ 與反引號的絕對路徑、後面接的是分隔符號（不是只給單一指令用的環境變數），而且沒有 unset。其他情況原樣回傳。
+  raw=$cmd
+  expand() {
+    local var_re='^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?(/.*)?$' name rest rem=$raw value= after count=0 set_re end_re
+    [[ $1 =~ $var_re ]] || { printf '%s' "$1"; return; }
+    name=${BASH_REMATCH[1]}; rest=${BASH_REMATCH[2]}
+    set_re="(^|[;&|(${nl}])[[:space:]]*(export[[:space:]]+)?(${name}=|unset[[:space:]]+${name}([[:space:];&|]|\$))([^[:space:];&|]*)(.*)\$"
+    end_re="^[[:space:]]*([;&${nl}]|\$)"
+    while [[ $rem =~ $set_re ]]; do
+      value=${BASH_REMATCH[5]}; after=${BASH_REMATCH[6]}; rem=$after
+      count=$((count + 1))
+      [[ ${BASH_REMATCH[3]} == unset* || ! $after =~ $end_re ]] && count=9
+    done
+    value=${value#[\"\']}; value=${value%[\"\']}
+    if (( count == 1 )) && [[ $value == /* && $value != *[\$\`]* ]]; then printf '%s' "$value$rest"; else printf '%s' "$1"; fi
   }
 
   # 包在 bash -c、sh -c、eval、ssh 裡的指令：拿掉引號，裡面的指令才比對得到。
@@ -80,8 +102,14 @@ else
 fi
 (( ${#hits[@]} == 0 )) && exit 0
 
-reason="jill425 契約 ${rule}，等回覆再做；無人值守時把這張單記為卡住。偵測到：$(printf '%s；' "${hits[@]}")"
 decision=ask
-[[ $guard == deny || $(jq -r '.permission_mode // ""' <<<"$input") == bypassPermissions ]] && decision=deny
+next="等回覆再做；無人值守時把這張單記為卡住"
+if [[ $guard == deny ]]; then
+  decision=deny
+elif [[ $(jq -r '.permission_mode // ""' <<<"$input") == bypassPermissions ]]; then
+  decision=deny
+  next="這個模式不會跳出確認：使用者同意後，請使用者自己在終端機跑這個指令；無人值守時把這張單記為卡住"
+fi
+reason="jill425 契約 ${rule}，${next}。偵測到：$(printf '%s；' "${hits[@]}")"
 jq -n --arg d "$decision" --arg r "$reason" \
   '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: $d, permissionDecisionReason: $r}}'
