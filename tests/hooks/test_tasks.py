@@ -140,8 +140,10 @@ VALUES = ("`github-issues`", "`gitlab-issues`", "`local-files`")
     ("## Task 單\n\n- 後端：local-files\n", VALUES),
     ("## Task 單\n\n- 後端:`local-files`\n", VALUES),
     ("## Task 單\n\n- 後端：`local-files`（暫時）\n", VALUES),
+    ("## Task 單\n\n  - 後端：`local-files`\n", VALUES),
+    ("## Task 單\n\n目前是 - 後端：`local-files`\n", VALUES),
 ], ids=["no-file", "no-section", "line-under-another-heading", "unknown-value", "two-lines", "no-line", "no-backticks",
-        "half-width-colon", "text-after-the-value"])
+        "half-width-colon", "text-after-the-value", "indented-line", "text-before-the-line"])
 def test_stops_and_says_what_to_write_when_the_declaration_is_missing_or_invalid(project, claude_md, told):
     (project.repo / "CLAUDE.md").unlink()
     if claude_md is not None:
