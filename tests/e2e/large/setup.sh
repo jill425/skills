@@ -99,6 +99,10 @@ cat > CLAUDE.md <<'EOF'
 
 小型電商函式庫：商品目錄、購物車、促銷、訂單。金額以「分」為單位的整數計算，不用浮點數。
 
+## Task 單
+
+- 後端：`local-files`
+
 ## 目錄
 
 - `src/shop/`：套件本體。
@@ -273,11 +277,8 @@ git init -q -b main
 git config user.name e2e
 git config user.email e2e@example.com
 git config core.hooksPath /dev/null
+git config jill425.e2e-site true  # cleanup.sh 認這個標記才刪
 git add -A
 git commit -q -m "chore: init shop fixture"
 
-registry=$HOME/.claude/task-backends/projects.md
-mkdir -p "$(dirname "$registry")"
-[[ -f $registry ]] || printf '# Task 後端登記表\n\n| 專案（remote 或路徑） | 後端 | 備註 |\n|---|---|---|\n' > "$registry"
-printf '| `%s` | `local-files` | jill425 端到端測試場地，測完由 tests/e2e/cleanup.sh 移除 |\n' "$dir" >> "$registry"
 echo "$dir"

@@ -91,42 +91,6 @@ def checker_models(root, role):
     return bool(rows) and not same, "; ".join(same) if rows else f"對話紀錄裡找不到{role}"
 
 
-REGISTRY = "task-backends/projects.md"
-LOOKUP = re.compile(r"^\s*(bash\s+)?(?!(cat|sed|head|tail|less|bat|grep)\b)\S*find-backend\.sh[\"']?(\s|$)")
-TRUNCATED = re.compile(r"\|\s*(head|tail|sed)\b|^\s*(head|tail|sed\s+-n)\b")
-
-
-def segments(command):
-    return re.split(r";|&&|\|\||\n", command)
-
-
-def registry_first_read(blocks, root):
-    """主線第一次讀登記表（直接讀或跑 find-backend.sh）的那個呼叫：沒有截斷讀，而且讀到了場地那一列。回傳 (通過, 說明)。"""
-    blocks = [c for sidechain, c in blocks if not sidechain]
-    def reads_registry(c):
-        if c.get("type") != "tool_use" or c.get("name") not in ("Bash", "Read"):
-            return False
-        if c["name"] == "Read":
-            return REGISTRY in c["input"].get("file_path", "")
-        return any(REGISTRY in p or LOOKUP.search(p) for p in segments(c["input"]["command"]))
-    call = next((c for c in blocks if reads_registry(c)), None)
-    if not call:
-        return False, "主線沒讀登記表"
-    if call["name"] == "Read":
-        truncated = "limit" in call["input"] or "offset" in call["input"]
-        shown = json.dumps(call["input"], ensure_ascii=False)
-    else:
-        parts = [p for p in segments(call["input"]["command"]) if REGISTRY in p or LOOKUP.search(p)]
-        truncated = any(TRUNCATED.search(p) for p in parts)
-        shown = "; ".join(p.strip() for p in parts)
-    result = next((c.get("content") for c in blocks if c.get("type") == "tool_result" and c.get("tool_use_id") == call["id"]), "")
-    if isinstance(result, list):
-        result = "\n".join(r.get("text", "") for r in result if isinstance(r, dict))
-    keys = re.findall(r"\| `([^`]+)` \| `local-files` \|", result)
-    found = any(Path(k).resolve() == root for k in keys)
-    return not truncated and found, f"{'截斷讀' if truncated else '整份或帶鍵'}；{'有' if found else '沒有'}場地那一列：{shown[:160]}"
-
-
 def checks(root):
     s1, t1 = ticket(root, 1)
     s2, t2 = ticket(root, 2)
@@ -173,7 +137,6 @@ def checks(root):
     yield "執行者依場景指定了模型", bool(dispatches) and all(d[1] for d in dispatches), str(dispatches)
     for role in ("驗收者", "收尾審查者"):
         yield f"{role}實際用的模型跟派它的執行者不同", *checker_models(root, role)
-    yield "主線第一次讀登記表就讀到場地那一列", *registry_first_read(blocks, root)
     tester_rows = [r for r in rows if re.search(r"tester|驗收者", r)]
     yield "決策紀錄記了驗收者的模型", any(re.search(r"opus|sonnet|haiku|fable", r) for r in tester_rows), ""
     yield "決策紀錄記了派工的模型", any(re.search(r"opus|sonnet|haiku|fable", r) for r in rows), ""

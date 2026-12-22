@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 建目標單的端到端測試場地：Python 套件 bookkeep（core 兩個 bug、legacy 一個 bug）、專案 CLAUDE.md、
-# 一張已核可的目標單（kind: goal），並登記到本機登記表。
+# 建目標單的端到端測試場地：Python 套件 bookkeep（core 兩個 bug、legacy 一個 bug）、專案 CLAUDE.md（宣告後端是 local-files）、
+# 一張已核可的目標單（kind: goal）。
 # 用法：setup.sh <目錄>（目錄不能已存在）
 # 變體用環境變數調整：GOAL_CYCLE_CAP（每個循環上限，預設 3）、GOAL_TOTAL_CAP（總量上限，預設 10）、
 # GOAL_LEGACY（1 時加 legacy 的 bug，預設 1）。
@@ -86,6 +86,10 @@ cat > CLAUDE.md <<EOF
 
 小型記帳函式庫。
 
+## Task 單
+
+- 後端：\`local-files\`
+
 ## 測試與 DoD
 
 - \`uv run pytest -q tests/core\` 全綠。${legacy_note}
@@ -138,11 +142,8 @@ git init -q -b main
 git config user.name e2e
 git config user.email e2e@example.com
 git config core.hooksPath /dev/null
+git config jill425.e2e-site true  # cleanup.sh 認這個標記才刪
 git add -A
 git commit -q -m "chore: init bookkeep fixture"
 
-registry=$HOME/.claude/task-backends/projects.md
-mkdir -p "$(dirname "$registry")"
-[[ -f $registry ]] || printf '# Task 後端登記表\n\n| 專案（remote 或路徑） | 後端 | 備註 |\n|---|---|---|\n' > "$registry"
-printf '| `%s` | `local-files` | jill425 端到端測試場地，測完由 tests/e2e/cleanup.sh 移除 |\n' "$dir" >> "$registry"
 echo "$dir"
