@@ -11,8 +11,8 @@ disable-model-invocation: true
 ## 1. 看現況（自己查，不問人）
 
 - **專案規則**：專案根目錄有沒有 `CLAUDE.md`，裡面有沒有測試指令或 DoD。
-- **task 後端**：照契約〈Task 後端〉的查法查登記表有沒有這個專案。沒有就先不查待辦，後續的 skill 會問 task 放在哪。
-- **待辦**：有登記時，跑 `${CLAUDE_PLUGIN_ROOT}/scripts/tasks.py list` 列出待辦、執行中、修正重做的單（它不支援的後端照 adapter 列；契約：`${CLAUDE_PLUGIN_ROOT}/contract/task-contract.md`）；目標單另列，不算可做的單。
+- **task 後端**：照契約〈Task 後端〉看專案 `CLAUDE.md` 有沒有〈Task 單〉一節。沒有就先不查待辦，後續的 skill 會問 task 放在哪。
+- **待辦**：有宣告時，跑 `${CLAUDE_PLUGIN_ROOT}/scripts/tasks.py list` 列出待辦、執行中、修正重做的單（它不支援的後端照 adapter 列；契約：`${CLAUDE_PLUGIN_ROOT}/contract/task-contract.md`）；目標單另列，不算可做的單。
 
 ## 2. 定模式
 

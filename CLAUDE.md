@@ -6,8 +6,12 @@
 
 - **改動要發布才生效**：本機從 GitHub marketplace（`jill425/skills`）安裝，用的是安裝時的 cache 副本，不是這裡的工作目錄。發布步驟：commit 並 push 到 `main`，跑 `claude plugin marketplace update jill425` 與 `claude plugin update jill425@jill425`，再 `/reload-plugins` 或重開 session。update 回報已是最新時，先調高 `.claude-plugin/plugin.json` 的 `version` 再推。
 - 用詞照 `GLOSSARY.md`；改不掉、日後看起來奇怪的設計決定記在 `docs/adr/`。
-- task 單用 local-files 後端，在 `tasks/`。commit 格式照 `contract/task-contract.md`〈git commit〉。
+- commit 格式照 `contract/task-contract.md`〈git commit〉。
 - **這是公開 repo**：檔案、commit 訊息、`tasks/` 單、測試資料都不能出現實際專案名、公司或上游名、內網位址、帳號、email 與個資；從實際專案帶回來的例子一律改寫成通用情境。commit 或 push 前先 grep diff 與訊息；已推上去的洩漏回報使用者，等決定再改歷史。
+
+## Task 單
+
+- 後端：`github-issues`
 
 ## Skill 與 agent 的命名
 

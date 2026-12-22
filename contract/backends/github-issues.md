@@ -2,15 +2,17 @@
 
 task 單是 **GitHub repo 的 issue**，一律用 `gh` 存取。格式與規則見契約 `../task-contract.md`（相對本檔）；本檔只寫這個後端的機制。
 
-**task 位置**：登記表記的 issue repo（`owner/repo`）。它可以跟 code 不同 repo；下文每個 `gh issue` 指令都帶 `-R <task 位置>`，同一個 repo 時可省。
+指令一律在專案目錄（或它的 worktree）裡跑，單就開在 `origin` 指的那個 repo。
 
 ## 1. 單存在哪、怎麼讀
 
 ```bash
-gh issue list -R <task 位置> --state open             # 列出待辦
-gh issue view <n> -R <task 位置>                      # 讀一張的全文
-gh issue view <n> -R <task 位置> --comments           # 連執行備註／驗收結果一起讀
+gh issue list --state open             # 列出待辦
+gh issue view <n>                      # 讀一張的全文
+gh issue view <n> --comments           # 連執行備註／驗收結果一起讀
 ```
+
+專案有兩個以上的 remote 時（例如 fork 有 `origin` 與 `upstream`），`gh` 會優先選 `upstream`，單會開到上游去；先跑 `gh repo set-default <origin 的 owner/repo>`。
 
 讀一張時一律帶 `--comments`：body 是現行的規劃，執行備註與驗收結果在 comment。**沒有 comment 不代表沒進度**：做到哪了看分支與 PR（§4），改了什麼看 diff。
 
@@ -19,21 +21,21 @@ gh issue view <n> -R <task 位置> --comments           # 連執行備註／驗�
 body 先寫進本 session 的 scratchpad 目錄再送出（長內容直接塞進 shell 會被逸出弄壞）：
 
 ```bash
-gh issue create -R <task 位置> --title "<動詞開頭的標題>" --body-file <scratchpad>/issue-body.md
+gh issue create --title "<動詞開頭的標題>" --body-file <scratchpad>/issue-body.md
 ```
 
 - 目標單（契約 `../ticket-kinds.md`〈目標〉）的標題前綴「目標：」，例如 `目標：讓測試保持全綠`；其他單的標題不用這個前綴。
 - body 就是契約的四段，不加 frontmatter；編號由 GitHub 給，不自訂。
 - 相依寫在 body 最後一行：`Depends on #<n>`（多張用逗號隔開，只記真正的前置）。沒有這一行的舊單，相依讀本文；sub-issue 與關聯只是導覽，不代表相依。
 
-**body 是現行的規劃**：執行與驗收的產出一律追加 comment。只有 `jill425:task-plan`〈修改既有單〉改 body：`gh issue edit <n> -R <task 位置> --body-file <scratchpad>/issue-body.md`，同時追加一則 `## 規劃更新`（契約〈執行期產出〉）。這一則是驗收的對照依據（`../../docs/adr/0008-editable-issue-body.md`）。
+**body 是現行的規劃**：執行與驗收的產出一律追加 comment。只有 `jill425:task-plan`〈修改既有單〉改 body：`gh issue edit <n> --body-file <scratchpad>/issue-body.md`，同時追加一則 `## 規劃更新`（契約〈執行期產出〉）。這一則是驗收的對照依據（`../../docs/adr/0008-editable-issue-body.md`）。
 
 ## 3. 執行期產出寫哪
 
 一律**追加 comment**，各自成一則、開頭標明類別（內容格式見契約）：
 
 ```bash
-gh issue comment <n> -R <task 位置> --body-file <scratchpad>/result.md
+gh issue comment <n> --body-file <scratchpad>/result.md
 ```
 
 | 類別 | 標題 |
@@ -77,11 +79,11 @@ gh issue comment <n> -R <task 位置> --body-file <scratchpad>/result.md
   git fetch origin
   git worktree add -b <n>-<slug> .claude/worktrees/<n>-<slug> origin/<整合分支>
   ```
-  - 整合分支看登記表的「整合分支」欄；空白時看最近合併的 PR 方向（`gh pr list --state merged -L 3`），並補進登記表。
+  - 整合分支讀 git 記的預設分支：`git symbolic-ref --short refs/remotes/origin/HEAD` 印出 `origin/main` 這種形式，去掉 `origin/` 就是 `<整合分支>`。讀不到時（結束碼 128，`fatal: ref refs/remotes/origin/HEAD is not a symbolic ref`）停下問使用者，並提示可以跑 `git remote set-head origin -a` 讓 git 重新記；無人值守時這張單記為卡住。專案 `CLAUDE.md` 寫明整合分支是另一條時，以它為準。
   - 這張單之後的指令都在這個 worktree 裡跑，主目錄留給使用者。接手既有的單時 worktree 已存在就直接用；只有分支時 `git worktree add .claude/worktrees/<n>-<slug> <n>-<slug>`。
   - `.claude/worktrees/` 與 worktree 的補件（複製的 `.env`、symlink）在 `git status` 看得到時，寫進 `$(git rev-parse --git-common-dir)/info/exclude`。
 - **分支上的每個 commit 開頭帶 `#<n>`**（契約〈git commit〉的格式），編號就是分支名前綴那個號。
-- PR 標題比照 commit 格式（**同樣帶 `#<n>` 開頭**）；描述寫這條分支做了什麼，並連回 issue（issue 在別的 repo 時寫 `Closes <owner/repo>#<n>`）：
+- PR 標題比照 commit 格式（**同樣帶 `#<n>` 開頭**）；描述寫這條分支做了什麼，並連回 issue：
   ```bash
   git push -u origin <n>-<slug>
   gh pr create --base <整合分支> --title "#<n> <type>(<scope>): <subject>" --body-file <scratchpad>/pr-body.md

@@ -9,7 +9,7 @@ description: 修 bug 的入口：重現、找根因、提出最小修法與完�
 
 正在做一張單時測試紅了，不走這裡，照 `jill425:task-dev` 步驟 2 的 bug 那一條。沒有人在場回答時也不走這裡，照 `jill425:task-plan` 開 bug 單。
 
-先讀專案 `./CLAUDE.md`。專案登記了 task 後端時（查法照 `${CLAUDE_PLUGIN_ROOT}/contract/task-contract.md`〈Task 後端〉），列出現有的單。
+先讀專案 `./CLAUDE.md`。專案宣告了 task 後端時（看法照 `${CLAUDE_PLUGIN_ROOT}/contract/task-contract.md`〈Task 後端〉），列出現有的單。
 
 ## 步驟
 

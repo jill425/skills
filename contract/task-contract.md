@@ -226,22 +226,25 @@ SQL、migration、部署這類「照抄才安全」的操作才附 fenced code b
 - `#<id>` 是 task 編號（issue 後端：issue 編號；local-files：frontmatter `id`）；不屬於任何單的雜務可省。
 - 1–2 行、subject ≤72 字元（含前綴）、英文祈使句；訊息到 subject 為止，不加 trailer（含 `Co-Authored-By`）。
 - 用 `git commit -m` 寫訊息：`#` 開頭的 subject 在編輯器裡會被 git 當成註解刪掉。plugin 的 hook 會在 commit 後檢查以上各條。
-- 只 stage 這張單改的檔，用路徑指名（`git add <路徑>`）。開工前 `git status` 就列出的檔、worktree 的補件都不屬於這張單；plugin 的 hook 在登記過的專案擋 `git add -A`、`git add .`、`git commit -a`。
+- 只 stage 這張單改的檔，用路徑指名（`git add <路徑>`）。開工前 `git status` 就列出的檔、worktree 的補件都不屬於這張單；plugin 的 hook 在有〈Task 單〉宣告的專案擋 `git add -A`、`git add .`、`git commit -a`。
 - commit、PR／MR、issue 只引用隊友拿得到的東西。
 
 ## Task 後端
 
-單存在 GitHub issue（`backends/github-issues.md`）、GitLab issue（`backends/gitlab-issues.md`）或專案的 `tasks/`（`backends/local-files.md`）。哪個專案用哪個，記在本機的 `~/.claude/task-backends/projects.md`。
+單存在 GitHub issue（`backends/github-issues.md`）、GitLab issue（`backends/gitlab-issues.md`）或專案的 `tasks/`（`backends/local-files.md`）。哪個專案用哪個，寫在專案自己的 `CLAUDE.md`，一節〈Task 單〉：
 
-**開工第一步是認後端**：查登記表 → 讀對應的 adapter → 照它的機制存取。
+```markdown
+## Task 單
 
-查登記表跑 `../scripts/find-backend.sh`（在專案目錄裡跑，只讀）。它用鍵找自己那一列：鍵是 `git remote get-url origin`，沒有 remote 用 repo 根目錄的絕對路徑；有 remote 卻查無時，再用本機路徑查一次（專案可能是登記後才推上 remote 的）。命中的列印在 stdout，依結束碼處理：
+- 後端：`gitlab-issues`
+```
 
-| 結束碼 | 處理 |
-|---|---|
-| 0（命中一列） | 用它的後端；stderr 提醒鍵要換成 remote 時，照提醒改那一列 |
-| 1（查無） | 未登記：停下問使用者 task 單放在哪（GitHub repo、GitLab repo 或本機 `tasks/`；issue 可以跟 code 不同 repo），補登記後再開工 |
-| 2（命中多列） | 停下問使用者用哪一列，不取第一列 |
-| 3（登記表不存在） | 從 `backends/projects.template.md` 建立，再當作未登記 |
+**開工第一步是認後端**：看專案 `CLAUDE.md` 的〈Task 單〉一節 → 讀對應的 adapter → 照它的機制存取。
 
-未登記時不推斷，即使登記表另寫了推斷規則；無人值守時這張單記為卡住，等人補登記。
+- **格式**：標題是整行的 `## Task 單`，這一節到下一個 `## ` 開頭的行或檔尾為止。宣告是這一節裡整行的 `- 後端：` 加反引號包住的值：全形冒號、要有反引號，值是 `github-issues`、`gitlab-issues`、`local-files` 三選一，行尾只能有空白。這一節裡以 `- 後端：` 開頭的行要剛好一行；沒有、有兩行以上、或值不在三選一，都算宣告不合法。別的標題底下的 `- 後端：` 不算宣告。
+- **看主目錄那一份**：主目錄是所有 worktree 共用的那個工作目錄。在 worktree 裡也看主目錄根目錄的 `CLAUDE.md`，不看 worktree 自己那一份：宣告剛補上、還沒併進整合分支時，從舊 commit 切出的 worktree 裡沒有這一節。主目錄切到沒有這一節的分支時，等同沒有宣告。
+- **沒有宣告、或宣告不合法時不推斷**：專案有 remote、有 `tasks/` 資料夾都不算數。停下問使用者 task 單放在哪（GitHub issue、GitLab issue 或本機 `tasks/`），把這一節補進主目錄的 `CLAUDE.md` 再開工；無人值守時這張單記為卡住，等人補上。
+- **`tasks/` 資料夾存在不代表它是現行的後端**：專案可能從本機檔改用 issue，舊資料夾就成了凍結的紀錄。以宣告為準，不把凍結的檔案當成待辦去改。
+- **issue 開在專案自己的 repo**：issue 後端的指令都在專案目錄裡跑，單就在 `origin` 指的那個 repo。
+- **程式也讀這一節**：`../scripts/tasks.py` 讀宣告的值，宣告不合法時結束碼 1 並說明要寫什麼；`../hooks/commit-check.sh` 只看有沒有 `## Task 單` 這個標題，有就管這個專案的 commit，值打錯字時照樣管。
+- **已知限制**：這兩支程式不處理程式碼圍欄。專案 `CLAUDE.md` 在圍欄裡放一段 `## Task 單` 的範例，會被當成宣告。
