@@ -38,6 +38,6 @@
 
 ## DoD
 
-- `uv run --with pytest pytest tests/ablation tests/hooks -q` 全綠。
+- `uv run --with pytest pytest tests/hooks -q` 全綠。
 - 改了 `hooks/` 或 `scripts/`：照 `contract/enforcement.md` 該列的「怎麼驗它真的會擋」跑一次。
 - 改了 skill、agent 或契約：照 `tests/e2e/README.md` 跑一次端到端（會開真的 `claude -p`，要花時間與額度，先問人）。

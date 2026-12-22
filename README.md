@@ -157,7 +157,6 @@ claude plugin install jill425@jill425
 | `GLOSSARY.md`、`docs/adr/`、`CLAUDE.md` | 用詞、設計決定、維護這個 repo 的規則 |
 | `skills/`、`agents/` | 各 skill 與 tester、checker 兩個 agent |
 | `tests/e2e/` | 端到端測試；改了 skill、agent 或契約之後跑一次 |
-| `tests/ablation/` | 拿掉一項（例如 `principles.md`）再跑端到端場地，用數字與盲測審查跟沒拿掉的比 |
 | `tests/hooks/` | `hooks/` 與 `scripts/` 各支的回歸案例；改了它們之後跑 |
 
 ## 搭配
