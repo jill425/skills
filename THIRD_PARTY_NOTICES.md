@@ -18,7 +18,7 @@
 | `scripts/log-decision.sh`、契約〈決策紀錄〉 | `show-me-your-work` |
 | `skills/rule-enforce` | `correct`、`principle-encode-lessons-in-structure` |
 | `skills/project-verify` | `create-verification-skill` |
-| `skills/debug` 的重現、二分排除假設、修在根因 | bug-fix playbook、`principle-fix-root-causes` |
+| `skills/code-debug` 的重現、二分排除假設、修在根因 | bug-fix playbook、`principle-fix-root-causes` |
 | `skills/task-dev` 的「質疑前提」、bug 類單的找根因方式 | `principle-attack-the-premise`、bug-fix playbook |
 | `skills/task-plan` 步驟 2 的「找會讓前提不成立的證據」 | `principle-attack-the-premise` |
 | `skills/task-plan/references/draft-review.md` 的「深度」面向 | `sharpen` |

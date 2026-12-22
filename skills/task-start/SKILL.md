@@ -1,10 +1,10 @@
 ---
-name: start
+name: task-start
 description: 入口：依專案現況，把需求、bug、問題或「繼續」交給對應的 skill。
 disable-model-invocation: true
 ---
 
-# jill425:start — 入口
+# jill425:task-start — 入口
 
 讀現況、讀使用者的話，先定模式，再交給那個模式的 skill。本 skill 只做判斷與交棒，不自己開單或寫 code。每個模式的 skill 都能直接叫用，不必經過這裡。
 
@@ -31,11 +31,11 @@ disable-model-invocation: true
 | 模式 | 情況 | 判斷依據 | 交給 |
 |---|---|---|---|
 | 起新專案 | 專案還沒有規則 | 沒有專案 `CLAUDE.md`，或使用者說要開新專案、設定專案規則 | `jill425:project-init` |
-| 修 bug | bug，還沒有單 | 描述**現在的行為不對**：錯誤訊息、stack trace、「壞了」「跟預期不同」「以前可以」 | `jill425:debug`；使用者明說先開單，或沒有人在場時，交給 `jill425:task-plan` 開 bug 類單 |
+| 修 bug | bug，還沒有單 | 描述**現在的行為不對**：錯誤訊息、stack trace、「壞了」「跟預期不同」「以前可以」 | `jill425:code-debug`；使用者明說先開單，或沒有人在場時，交給 `jill425:task-plan` 開 bug 類單 |
 | 開發需求 | 需求 | 描述**想要新的或不同的行為** | `jill425:task-plan` |
 | 開發需求 | 調查、比較、效能 | 要找原因、評估可不可行、比較幾種做法、讓某個數字變好 | `jill425:task-plan`，開調查、原型或效能單 |
 | 開發需求 | 維持一個狀態 | 「讓 X 保持／維持在 Y」：測試一直全綠、錯誤數不超過 N | `jill425:task-plan`，開目標單 |
-| 邊做邊看 | 邊做邊看 | 使用者要一輪說一個需求、每輪自己看過才 commit，最後才開單 | `jill425:pair-dev` |
+| 邊做邊看 | 邊做邊看 | 使用者要一輪說一個需求、每輪自己看過才 commit，最後才開單 | `jill425:task-pair` |
 | 推進待辦 | 做一張單 | 沒有新需求，指名某張單，或「做」「繼續」而只有一張可做 | `jill425:task-dev` |
 | 推進待辦 | 推進多張 | 「把待辦做完」、要無人值守執行，或有多張可做的單 | `jill425:task-multi-run` |
 | 只問不開單 | 問怎麼運作 | 想知道 code 怎麼運作、這段在做什麼、該放哪一層 | `jill425:code-how`，不開單 |
@@ -49,7 +49,7 @@ disable-model-invocation: true
 
 判斷規則：
 
-- **現況優先**：沒有專案 `CLAUDE.md` 時，即使使用者帶來需求或 bug，也先走 `jill425:project-init`；把那個需求記下，初始化完成後照上表交給它的模式（需求交給 `jill425:task-plan`，bug 交給 `jill425:debug`）。使用者明說不要初始化時例外。
+- **現況優先**：沒有專案 `CLAUDE.md` 時，即使使用者帶來需求或 bug，也先走 `jill425:project-init`；把那個需求記下，初始化完成後照上表交給它的模式（需求交給 `jill425:task-plan`，bug 交給 `jill425:code-debug`）。使用者明說不要初始化時例外。
 - **bug 或需求分不清**（例如「改成會…」）：問自己「有沒有『本來就該這樣卻沒有』」——有就是 bug，沒有就是需求。仍分不清就當需求，並在交棒時說明。
 - **一句話裡有好幾件事**：拆開各自歸類，依 `project-init` → `task-plan` → `task-dev` 或 `task-multi-run` 的順序處理。
 - **有單正在執行或待重做，使用者又帶來新需求**：先開新單，再提醒有單在進行中，`jill425:task-dev` 與 `jill425:task-multi-run` 下次會先接它。

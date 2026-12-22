@@ -6,13 +6,13 @@
 
 invariant 1 規定驗收交給隔離的 `jill425:task-tester`（`contract/task-contract.md`〈Invariants〉），契約〈生命週期〉原本只把目標單列為例外。
 
-`jill425:pair-dev` 從加入時就不派它：使用者一輪說一個需求，每輪親自看過、說「可以」才 commit，單到收工才開，驗收結果標明「完成：每輪由使用者親自看過」（`skills/pair-dev/SKILL.md`）。契約沒有寫這個例外，兩邊對不上。`jill425:debug` 的「先改再落單」也走這條路。
+`jill425:task-pair` 從加入時就不派它：使用者一輪說一個需求，每輪親自看過、說「可以」才 commit，單到收工才開，驗收結果標明「完成：每輪由使用者親自看過」（`skills/task-pair/SKILL.md`）。契約沒有寫這個例外，兩邊對不上。`jill425:code-debug` 的「先改再落單」也走這條路。
 
 ## 決定
 
 契約〈生命週期〉把邊做邊看的單列為例外，叫**親自驗收**：判定的人是使用者，不是實作者，所以不違反 invariant 1。`jill425:task-tester` 做的驗收叫**隔離驗收**，兩個詞記在 `GLOSSARY.md`。
 
-理由取自 `skills/pair-dev/SKILL.md` 現有的文字：每一輪都由使用者親自驗，所以不派計畫對照、收尾審查與驗收者；整套測試留給 PR／MR 的 CI 跑。為什麼不在收工時補派一次驗收者，理由待作者確認。
+理由取自 `skills/task-pair/SKILL.md` 現有的文字：每一輪都由使用者親自驗，所以不派計畫對照、收尾審查與驗收者；整套測試留給 PR／MR 的 CI 跑。為什麼不在收工時補派一次驗收者，理由待作者確認。
 
 ## 取捨
 

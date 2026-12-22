@@ -51,7 +51,7 @@ claude plugin install jill425@jill425
 
 ## 工作流
 
-不知道從哪開始就打 `/jill425:start`（只能手動叫用），把需求、錯誤訊息或「繼續」丟給它，它會先定模式（起新專案、修 bug、開發需求、邊做邊看、只問不開單、推進待辦、回顧），再交給那個模式的 skill；什麼都沒說時它會列出模式讓你選。每個模式的 skill 也能直接叫用。
+不知道從哪開始就打 `/jill425:task-start`（只能手動叫用），把需求、錯誤訊息或「繼續」丟給它，它會先定模式（起新專案、修 bug、開發需求、邊做邊看、只問不開單、推進待辦、回顧），再交給那個模式的 skill；什麼都沒說時它會列出模式讓你選。每個模式的 skill 也能直接叫用。
 
 ```
 /jill425:project-init ──> /jill425:task-plan ──> /jill425:task-dev（一張，你在場）
@@ -115,12 +115,12 @@ claude plugin install jill425@jill425
 
 | 呼叫 | 用途 |
 |---|---|
-| `/jill425:start` | 入口：依專案現況與你的話定模式，交給對應的 skill；沒說要做什麼時列出模式讓你選（手動觸發） |
+| `/jill425:task-start` | 入口：依專案現況與你的話定模式，交給對應的 skill；沒說要做什麼時列出模式讓你選（手動觸發） |
 | `/jill425:project-init` | 問答建立專案 CLAUDE.md、README、分階段路線圖、初版架構文件 |
 | `/jill425:task-plan` | 釐清需求，按契約開 task 單 |
-| `/jill425:debug` | 修 bug 的入口：重現、找根因、提出最小修法與完整修法，問過你才改；你選先改再落單（接 `pair-dev`）或先開單再改（接 `task-plan`） |
+| `/jill425:code-debug` | 修 bug 的入口：重現、找根因、提出最小修法與完整修法，問過你才改；你選先改再落單（接 `task-pair`）或先開單再改（接 `task-plan`） |
 | `/jill425:task-dev` | 把一張單做到完成：切片開發、開發中檢查、收尾審查、派驗收、未過原地修 |
-| `/jill425:pair-dev` | 邊做邊看：你一輪說一個需求，每輪看過說「可以」才 commit；收工時依這次的 commit 開單、push、開 PR／MR |
+| `/jill425:task-pair` | 邊做邊看：你一輪說一個需求，每輪看過說「可以」才 commit；收工時依這次的 commit 開單、push、開 PR／MR |
 | `/jill425:task-multi-run` | 依序把待辦派出去做，轉達需要你決定的問題，完成就接下一張 |
 | `/jill425:slice-check` | 計畫對照：拿單和 commit 比對，在背景跑，只回報 |
 | `jill425:task-tester`（agent） | 隔離驗收，依 `## Test 方法` 判定，另列出單上沒要求的 code |
@@ -192,11 +192,11 @@ Requires `git`, `bash` (macOS/Linux; WSL on Windows), and `jq`. Issue backends n
 
 **Workflow**
 
-Start with `/jill425:start` (manual only): give it a request, a bug report, or "continue". It picks a mode (new project, fix a bug, build a feature, pair, ask without a ticket, work the backlog, reflect) and hands off to that mode's skill; with nothing to go on, it lists the modes and asks. Each mode's skill can also be called directly. `/jill425:debug` reproduces a bug, finds the root cause, proposes a minimal and a full fix, and asks before changing anything: you choose to fix first and write the ticket after (`/jill425:pair-dev`) or write the ticket first (`/jill425:task-plan`). `/jill425:code-attack` sends two attackers on different models to break a diff, a branch, or a ticket's change, each in its own worktree; only findings the main thread can rerun are kept, and when run for a ticket they are written back to it with the reproduction script.
+Start with `/jill425:task-start` (manual only): give it a request, a bug report, or "continue". It picks a mode (new project, fix a bug, build a feature, pair, ask without a ticket, work the backlog, reflect) and hands off to that mode's skill; with nothing to go on, it lists the modes and asks. Each mode's skill can also be called directly. `/jill425:code-debug` reproduces a bug, finds the root cause, proposes a minimal and a full fix, and asks before changing anything: you choose to fix first and write the ticket after (`/jill425:task-pair`) or write the ticket first (`/jill425:task-plan`). `/jill425:code-attack` sends two attackers on different models to break a diff, a branch, or a ticket's change, each in its own worktree; only findings the main thread can rerun are kept, and when run for a ticket they are written back to it with the reproduction script.
 
 1. `/jill425:project-init` sets up the project's `CLAUDE.md`, README, roadmap, and an architecture doc.
 2. `/jill425:task-plan` writes tickets with four sections: background, goal, approach, and objective test criteria.
-3. `/jill425:task-dev` takes one ticket to done in front of you: it works in slices, runs the project's checks after each commit, compares each slice against the ticket in the background (`jill425:slice-check`), then sends a fresh `jill425:task-tester` to verify. A failed verification is fixed in place, up to 3 rounds, and when a decision is yours to make it stops and asks. `/jill425:task-multi-run` works through the backlog by dispatching one subagent per ticket that follows the same `task-dev` steps; the main thread only picks, chooses the model, relays questions, and summarizes. In unattended runs a ticket that needs a decision is marked stuck and skipped along with the tickets it affects. `/jill425:pair-dev` (manual only) turns this around for hands-on work: you give one request per round and check each result yourself, a round is committed only after you say it is fine, and the ticket is written from those commits at the end, then pushed with a PR/MR.
+3. `/jill425:task-dev` takes one ticket to done in front of you: it works in slices, runs the project's checks after each commit, compares each slice against the ticket in the background (`jill425:slice-check`), then sends a fresh `jill425:task-tester` to verify. A failed verification is fixed in place, up to 3 rounds, and when a decision is yours to make it stops and asks. `/jill425:task-multi-run` works through the backlog by dispatching one subagent per ticket that follows the same `task-dev` steps; the main thread only picks, chooses the model, relays questions, and summarizes. In unattended runs a ticket that needs a decision is marked stuck and skipped along with the tickets it affects. `/jill425:task-pair` (manual only) turns this around for hands-on work: you give one request per round and check each result yourself, a round is committed only after you say it is fine, and the ticket is written from those commits at the end, then pushed with a PR/MR.
 4. A goal ticket keeps a measurable state true (tests green, error count under N): it names a measurement command, a success condition, the paths changes may touch, and caps on how many tickets may be opened. Once you approve it, `/jill425:task-multi-run` measures it when the backlog is empty, opens and completes sub-tickets on its own until the goal is met, stops improving, or hits a cap, and lists what it opened in the summary. Each sub-ticket is verified as usual; you close the goal ticket yourself.
 5. Each notable decision (picking, skipping, changing course, judgment calls in verification) is logged to `jill425/decisions.tsv` in the git directory. `/jill425:task-reflect` reviews a run and proposes skill or rule edits, applied only with your approval.
 6. PRs/MRs are not merged automatically unless the project's `CLAUDE.md` says so; CI failures and review comments are left to you. A ticket that depends on an unmerged one is stacked on its branch.
