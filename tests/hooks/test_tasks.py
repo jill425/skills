@@ -1,10 +1,13 @@
 """scripts/tasks.py 的回歸案例：驗收結果的判讀、狀態推導、讀專案 CLAUDE.md 的〈Task 單〉宣告，
-以及 local-files 專案的 list／cleanup／prune-decisions。"""
+local-files 專案的 list／cleanup／prune-decisions，以及 gitlab-issues 專案的輸出（用假的 glab）。"""
 import importlib.util
+import json
 import os
+import shutil
 import subprocess
 import sys
 import time
+import urllib.parse
 from pathlib import Path
 
 import pytest
@@ -184,3 +187,89 @@ def test_an_anchor_marks_a_ticket_stuck_only_while_it_has_not_started():
     assert tasks.stuck_flags("待辦", True) == ["卡住（見續做錨點）"]
     assert tasks.stuck_flags("執行中", True) == []
     assert tasks.stuck_flags("待辦", False) == []
+
+
+FAKE_API = Path(__file__).with_name("fake_api.py")
+GITLAB_RECORDED = Path(__file__).with_name("tasks_gitlab.recorded.txt")
+ANCHOR = "## 執行備註：續做錨點\n\n要人在正式環境跑腳本。\n"
+POST_DEPLOY = "## 背景\nx\n\n## Test 方法\n- [ ] a\n- [ ] 〔部署後〕在部署的環境重跑探針\n"
+
+
+def git(repo, *args):
+    done = subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com",
+                           "-c", "core.hooksPath=/dev/null", *args], check=True, capture_output=True, text=True)
+    return done.stdout.strip()
+
+
+def branch(repo, name):
+    """從 main 開一條有自己 commit 的分支，回它的 sha。"""
+    git(repo, "checkout", "-q", "-b", name, "main")
+    git(repo, "commit", "-q", "--allow-empty", "-m", f"chore: {name}")
+    git(repo, "checkout", "-q", "main")
+    return git(repo, "rev-parse", name)
+
+
+def gitlab_answers(sha):
+    """假的 glab 要回的資料：每種狀態一張開著的 issue，加上已關閉的單留下的分支對應的已合併 MR。sha 是 {分支: commit}。"""
+    passed, failed = (lambda name: PASSED.replace("0a1b2c3", sha[name][:7])), (lambda name: FAILED.replace("4d5e6f7", sha[name][:7]))
+    system = {"system": True, "body": "## 驗收結果\n\n- [ ] 這是系統產生的留言，不算驗收結果\n"}
+    issues = {1: ("還沒開工", "", []), 2: ("做到一半", "", []), 3: ("等驗收", "", []),
+              4: ("驗收沒過", "", [system] * 100 + [failed("4-rework")]),
+              5: ("修好重送", "", [FAILED]),
+              6: ("通過，等部署後確認", POST_DEPLOY, [system, passed("6-done"), FAILED]),
+              7: ("目標：測試保持全綠", "", []),
+              8: ("卡住的單", "", [ANCHOR]),
+              9: ("相依別張", "## 背景\nx\n\nDepends on #1, #99", []),
+              10: ("有人在做", "", []),
+              11: ("通過後又改", "", [PASSED]),
+              12: ("要人判斷", "", ["## 驗收結果\n\n⚠ 驗收標準需人工確認：第 2 條\n"]),
+              13: ("部署後確認做完了", POST_DEPLOY, ["## 部署後確認\n\n- [x] 〔部署後〕探針通過\n", PASSED])}
+    answers = {"projects/:id/issues?state=opened": [{"iid": n, "title": title, "description": body} for n, (title, body, _) in issues.items()],
+               "projects/:id/merge_requests?state=opened": [{"source_branch": b} for b in ("3-review", "4-rework", "5-resubmitted", "6-done", "11-moved")]}
+    for n, (_, _, notes) in issues.items():
+        answers[f"projects/:id/issues/{n}/notes?sort=desc"] = [note if isinstance(note, dict) else {"system": False, "body": note} for note in notes]
+    merged = {"90-merged": [{"iid": 190, "sha": sha["90-merged"]}], "91-differs": [{"iid": 191, "sha": "f" * 40}],
+              "92-unmerged": [], "93-fix/slash": [{"iid": 193, "sha": sha["93-fix/slash"]}]}
+    for name, requests in merged.items():
+        answers[f"projects/:id/merge_requests?state=merged&source_branch={urllib.parse.quote(name, safe='')}"] = requests
+    return answers
+
+
+def gitlab_transcript(tmp_path):
+    """建一個宣告 gitlab-issues 的專案，跑 list、cleanup、prune-decisions，回三段輸出（路徑換成佔位字）。"""
+    tmp = tmp_path.resolve()
+    repo, bin_dir, temp, wt = tmp / "proj", tmp / "bin", tmp / "temp", tmp / "wt"
+    for d in (repo, bin_dir, temp):
+        d.mkdir()
+    (bin_dir / "glab").symlink_to(FAKE_API)
+    git(repo, "init", "-q", "-b", "main")
+    (repo / "CLAUDE.md").write_text(declare("gitlab-issues"))
+    git(repo, "add", "CLAUDE.md")
+    git(repo, "commit", "-q", "-m", "chore: init")
+    sha = {name: branch(repo, name) for name in ("2-doing", "3-review", "4-rework", "5-resubmitted", "6-done", "11-moved",
+                                                 "90-merged", "91-differs", "92-unmerged", "93-fix/slash")}
+    git(repo, "update-ref", "refs/remotes/origin/94-remote-only", sha["90-merged"])
+    for path, ref in ((wt / "3-review", "3-review"), (wt / "90-merged", "90-merged"), (wt / "91-differs", "91-differs"),
+                      (wt / "95-detached", "--detach"), (wt / "gone", "--detach"), (temp / "scratch", "--detach")):
+        git(repo, "worktree", "add", "-q", str(path), *([ref] if ref != "--detach" else ["--detach"]))
+    (wt / "91-differs/uncommitted.txt").write_text("x")
+    shutil.rmtree(wt / "gone")
+    state = repo / ".git/jill425"
+    state.mkdir()
+    for n in (2, 10, 90):
+        (state / f"task-{n}.lock").write_text("t\tmain\ts1\n")
+    old = time.time() - 3 * 3600
+    os.utime(state / "task-2.lock", (old, old))
+    (state / "decisions.tsv").write_text("時間\t單號\t角色\t決定\n" + "".join(f"t\t{n}\tdev\tx\n" for n in ("2", "90", "-", "2,90", "91")))
+    (tmp / "api.json").write_text(json.dumps(gitlab_answers(sha)))
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "FAKE_API": str(tmp / "api.json"), "TMPDIR": str(temp)}
+    parts = []
+    for args in (["list"], ["cleanup", "--decisions"], ["prune-decisions", "--dry-run"]):
+        done = subprocess.run([sys.executable, str(SCRIPT), *args], cwd=repo, capture_output=True, text=True, env=env)
+        parts.append(f"$ tasks.py {' '.join(args)}\nexit={done.returncode}\n{done.stdout}{done.stderr}")
+    return "\n".join(parts).replace(str(SCRIPT), "<tasks.py>").replace(str(tmp), "<tmp>")
+
+
+def test_gitlab_output_stays_the_same(tmp_path):
+    """守門：GitLab 專案的輸出逐字不變。錄製檔是改動 GitHub 支援之前的 tasks.py 對同一個場地的輸出。"""
+    assert gitlab_transcript(tmp_path) == GITLAB_RECORDED.read_text()

@@ -1,0 +1,38 @@
+$ tasks.py list
+exit=0
+| 單號 | 狀態 | 可開工 | 相依 | 鎖 | 標記 | 標題 |
+|---|---|---|---|---|---|---|
+| #1 | 待辦 | 是 |  |  |  | 還沒開工 |
+| #2 | 執行中 |  |  | 過期 |  | 做到一半 |
+| #3 | 待測 |  |  |  |  | 等驗收 |
+| #4 | 修正重做 | 是 |  |  |  | 驗收沒過 |
+| #5 | 待測 |  |  |  |  | 修好重送 |
+| #6 | 完成 |  |  |  | 待部署後確認 | 通過，等部署後確認 |
+| #7 | 待辦 |  |  |  | 目標單 | 目標：測試保持全綠 |
+| #8 | 待辦 |  |  |  | 卡住（見續做錨點） | 卡住的單 |
+| #9 | 待辦 |  | #1（未完成）、#99 |  |  | 相依別張 |
+| #10 | 待辦 | 是 |  | 鎖住：t main |  | 有人在做 |
+| #11 | 完成 |  |  |  | 完成後分支又有 commit | 通過後又改 |
+| #12 | 待辦 | 是 |  |  | 驗收標準需人工確認 | 要人判斷 |
+| #13 | 完成 |  |  |  |  | 部署後確認做完了 |
+
+$ tasks.py cleanup --decisions
+exit=0
+- 鎖檔 #2（過期）：`rm <tmp>/proj/.git/jill425/task-2.lock`
+- 鎖檔 #90（單已關閉）：`rm <tmp>/proj/.git/jill425/task-90.lock`
+- 暫存 worktree <tmp>/temp/scratch（先確認沒有 session 還在用）：`git worktree remove --force <tmp>/temp/scratch`
+- worktree <tmp>/wt/90-merged（#90 已關閉）：`git worktree remove <tmp>/wt/90-merged`
+- worktree <tmp>/wt/91-differs（#91 已關閉；⚠ 有沒 commit 的改動，先看過）：`git worktree remove <tmp>/wt/91-differs`
+- worktree <tmp>/wt/95-detached（#95 已關閉）：`git worktree remove <tmp>/wt/95-detached`
+- worktree <tmp>/wt/gone（目錄已不在）：`git worktree prune`
+- 本機分支 90-merged（#90 已關閉；MR !190 已合併，本機與它相同）：`git branch -D 90-merged`
+- 本機分支 91-differs（#91 已關閉；⚠ MR !191 已合併，但本機的 commit 跟它不同，先看過）：`git branch -D 91-differs`
+- 本機分支 92-unmerged（#92 已關閉；⚠ 找不到已合併的 MR，先看過）：`git branch -D 92-unmerged`
+- 本機分支 93-fix/slash（#93 已關閉；MR !193 已合併，本機與它相同）：`git branch -D 93-fix/slash`
+- 決策紀錄 2 列屬於已關閉的單：`<tasks.py> prune-decisions`
+
+以上只列不刪。刪分支照契約 invariant 4 先問人。
+
+$ tasks.py prune-decisions --dry-run
+exit=0
+會刪 2 列（單 #90、#91），留 3 列：<tmp>/proj/.git/jill425/decisions.tsv
