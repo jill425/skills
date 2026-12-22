@@ -31,7 +31,7 @@ declared() {
   local common main
   common=$(cd "$dir" && cd "$(git rev-parse --git-common-dir)" 2>/dev/null && pwd -P) || return 1
   if [[ $common == */.git ]]; then main=${common%/.git}; else main=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null); fi
-  grep -qE '^## Task 單[[:space:]]*$' "$main/CLAUDE.md" 2>/dev/null
+  grep -qE $'^## Task 單[ \t\r]*$' "$main/CLAUDE.md" 2>/dev/null  # 行尾只容許空白、tab、CR，跟 scripts/tasks.py 一致，不隨 locale 變
 }
 
 if [[ $event == PreToolUse ]]; then

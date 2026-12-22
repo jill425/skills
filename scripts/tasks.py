@@ -44,14 +44,14 @@ def backend_of(main):
     """主目錄 CLAUDE.md 的〈Task 單〉一節宣告的後端；沒有這一節、或宣告不合法就停。"""
     claude = main / "CLAUDE.md"
     choices = "、".join(f"`{b}`" for b in BACKENDS)
-    section = re.search(r"^## Task 單[ \t]*$(.*?)(?=^## |\Z)", claude.read_text(), re.M | re.S) if claude.is_file() else None
+    text = claude.read_text(encoding="utf-8", errors="replace") if claude.is_file() else ""
+    section = re.search(r"^## Task 單[ \t]*$(.*?)(?=^## |\Z)", text, re.M | re.S)
     if not section:
         sys.exit(f"{claude} 沒有 `## Task 單` 這一節。加上這一節，值從 {choices} 選一個：\n\n## Task 單\n\n- 後端：`local-files`")
     lines = re.findall(r"^- 後端：.*$", section.group(1), re.M)
     backend = {f"- 後端：`{b}`": b for b in BACKENDS}.get(lines[0].rstrip()) if len(lines) == 1 else None
     if not backend:
-        found = "；".join(lines) or "沒有這一行"
-        sys.exit(f"{claude} 的〈Task 單〉一節要剛好有一行 `- 後端：` 加反引號包住的值，值從 {choices} 選一個。現在是：{found}")
+        sys.exit(f"{claude} 的〈Task 單〉一節要剛好有一行 `- 後端：` 加反引號包住的值，值從 {choices} 選一個。")
     return backend
 
 

@@ -86,7 +86,9 @@ def test_passes_when_the_repo_has_no_commit_yet(check):
 @pytest.mark.parametrize("claude_md", [
     None, "# p\n", DECLARED.replace("## Task 單", "## 其他"), DECLARED.replace("## Task 單", "### Task 單"),
     DECLARED.replace("## Task 單", "## Task 單位"), DECLARED.replace("## Task 單", "說明見 ## Task 單"),
-], ids=["no-file", "no-section", "line-under-another-heading", "deeper-heading", "longer-heading", "heading-inside-a-line"])
+    DECLARED.replace("## Task 單", "## Task 單\u3000"), DECLARED.replace("## Task 單", "## Task 單\f"),
+], ids=["no-file", "no-section", "line-under-another-heading", "deeper-heading", "longer-heading", "heading-inside-a-line",
+        "fullwidth-space-after-heading", "form-feed-after-heading"])
 def test_only_checks_projects_whose_claude_md_has_the_section(check, claude_md):
     assert check("git add -A", event="PreToolUse") == "deny"
     assert check("git commit -m x", "Fix typo in readme") == 2
@@ -116,6 +118,18 @@ def test_a_worktree_is_checked_by_the_claude_md_of_the_main_checkout(check, tmp_
     (worktree / "CLAUDE.md").write_text(DECLARED)
     (check.repo / "CLAUDE.md").unlink()
     assert check("git add -A", event="PreToolUse", cwd=worktree) == "pass"
+
+
+def test_without_a_main_checkout_the_working_directory_decides(check, tmp_path):
+    """bare repo 加 worktree 沒有主目錄：看所在工作目錄自己那一份 CLAUDE.md。"""
+    git(check.repo, "commit", "-q", "--allow-empty", "-m", "chore: base")
+    bare = tmp_path / "bare.git"
+    subprocess.run(["git", "clone", "-q", "--bare", str(check.repo), str(bare)], check=True, capture_output=True)
+    worktree = tmp_path / "bare-wt"
+    git(bare, "worktree", "add", "-q", str(worktree), "main")
+    assert check("git add -A", event="PreToolUse", cwd=worktree) == "pass"
+    (worktree / "CLAUDE.md").write_text(DECLARED)
+    assert check("git add -A", event="PreToolUse", cwd=worktree) == "deny"
 
 
 @pytest.mark.parametrize("command", [

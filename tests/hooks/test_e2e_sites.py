@@ -40,7 +40,9 @@ def test_cleanup_removes_a_site_and_refuses_any_other_directory(site, tmp_path):
     plain.mkdir()
     repo = tmp_path / "some-repo"
     assert site("git", "init", "-q", repo).returncode == 0
-    for other in (plain, repo):
+    inside = site.path / "inside-the-site"
+    inside.mkdir()
+    for other in (plain, repo, inside):
         (other / "keep.txt").write_text("x")
         assert site(CLEANUP, other).returncode == 1
         assert (other / "keep.txt").exists()

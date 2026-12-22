@@ -134,6 +134,8 @@ VALUES = ("`github-issues`", "`gitlab-issues`", "`local-files`")
     (None, ("CLAUDE.md", "## Task 單")),
     ("# proj\n", ("CLAUDE.md", "## Task 單")),
     (declare("local-files", title="其他"), ("CLAUDE.md", "## Task 單")),
+    (declare("local-files", title="Task 單位"), ("CLAUDE.md", "## Task 單")),
+    (declare("local-files", title="Task 單\u3000"), ("CLAUDE.md", "## Task 單")),
     (declare("jira"), VALUES),
     (declare("local-files", "gitlab-issues"), VALUES),
     (declare(), VALUES),
@@ -142,7 +144,7 @@ VALUES = ("`github-issues`", "`gitlab-issues`", "`local-files`")
     ("## Task 單\n\n- 後端：`local-files`（暫時）\n", VALUES),
     ("## Task 單\n\n  - 後端：`local-files`\n", VALUES),
     ("## Task 單\n\n目前是 - 後端：`local-files`\n", VALUES),
-], ids=["no-file", "no-section", "line-under-another-heading", "unknown-value", "two-lines", "no-line", "no-backticks",
+], ids=["no-file", "no-section", "line-under-another-heading", "longer-heading", "fullwidth-space-after-heading", "unknown-value", "two-lines", "no-line", "no-backticks",
         "half-width-colon", "text-after-the-value", "indented-line", "text-before-the-line"])
 def test_stops_and_says_what_to_write_when_the_declaration_is_missing_or_invalid(project, claude_md, told):
     (project.repo / "CLAUDE.md").unlink()
@@ -150,16 +152,18 @@ def test_stops_and_says_what_to_write_when_the_declaration_is_missing_or_invalid
         (project.repo / "CLAUDE.md").write_text(claude_md)
     code, out = project("list")
     assert code == 1 and all(word in out for word in told), out
-    assert "| #2 |" not in out
+    assert "| #2 |" not in out and "Traceback" not in out
 
 
 @pytest.mark.parametrize("claude_md", [
     declare("local-files").replace("\n", "\r\n"),
     "## Task 單  \n- 後端：`local-files` \t\n",
     declare("local-files") + "\n### 備註\n\n說明。\n\n## 其他\n\n- 後端：`jira`\n",
-], ids=["crlf", "trailing-whitespace", "section-ends-at-the-next-heading"])
+    "## Task 單\n\n### 細節\n\n- 後端：`local-files`\n",
+    b"# p \xe9\n\n" + declare("local-files").encode(),
+], ids=["crlf", "trailing-whitespace", "section-ends-at-the-next-heading", "line-under-a-subheading", "stray-non-utf8-byte"])
 def test_reads_the_declaration_up_to_the_next_heading(project, claude_md):
-    (project.repo / "CLAUDE.md").write_bytes(claude_md.encode())
+    (project.repo / "CLAUDE.md").write_bytes(claude_md if isinstance(claude_md, bytes) else claude_md.encode())
     code, out = project("list")
     assert code == 0 and "| 待辦 | 是 | #1 |" in row(out, 2), out
 
