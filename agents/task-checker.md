@@ -1,6 +1,6 @@
 ---
 name: task-checker
-description: 唯讀檢查者：照交給它的檢查方法讀單、讀 code、跑指令，只回報發現。由 fork 型的檢查 skill（jill425:draft-review、jill425:slice-check）使用。
+description: 唯讀檢查者：照交給它的檢查方法讀單、讀 code、跑指令，只回報發現。由 jill425:task-plan 的計畫審查與 fork 型的 jill425:slice-check 使用。
 tools: Read, Grep, Glob, Bash
 model: sonnet
 effort: high

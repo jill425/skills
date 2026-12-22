@@ -38,7 +38,7 @@ _避免_：摘要、TL;DR（摘要另指 `jill425:task-plan` 步驟 6 給使用�
 
 | 名稱 | 時機 | 誰做 |
 |---|---|---|
-| 計畫審查 | 落單前，審草稿 | `jill425:draft-review`，由 `jill425:task-checker` 執行 |
+| 計畫審查 | 落單前，審草稿 | `jill425:task-plan` 派的 `jill425:task-checker` |
 | 計畫對照 | 開發中，每個切片結束 | `jill425:slice-check`，由 `jill425:task-checker` 執行 |
 | 收尾審查 | 送驗前，整張單的 diff 一次 | `jill425:task-dev` 派的 `general-purpose` subagent |
 | 驗收 | 待測時，依 Test 方法判定 | `jill425:task-tester` |

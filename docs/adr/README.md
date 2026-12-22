@@ -7,7 +7,7 @@
 | 編號 | 決定 | 狀態 |
 |---|---|---|
 | [0001](0001-different-model-checkers.md) | 檢查的一方用跟執行者不同的模型 | 採用 |
-| [0002](0002-dispatch-checkers-directly.md) | 計畫審查直接派 task-checker，不叫用 draft-review skill | 採用 |
+| [0002](0002-dispatch-checkers-directly.md) | 計畫審查直接派 task-checker，不經過 fork 型 skill | 採用 |
 | [0003](0003-reverse-verify-tests.md) | 用拿掉實作的反向驗證判斷測試有沒有鑑別力 | 採用 |
 | [0004](0004-local-registry.md) | 後端登記表只存在本機 | 採用 |
 | [0005](0005-subagent-depth-limit.md) | subagent 層數限制寫在契約裡 | 採用 |

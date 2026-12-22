@@ -21,7 +21,7 @@
 | `skills/debug` 的重現、二分排除假設、修在根因 | bug-fix playbook、`principle-fix-root-causes` |
 | `skills/task-dev` 的「質疑前提」、bug 類單的找根因方式 | `principle-attack-the-premise`、bug-fix playbook |
 | `skills/task-plan` 步驟 2 的「找會讓前提不成立的證據」 | `principle-attack-the-premise` |
-| `skills/draft-review` 的「深度」面向 | `sharpen` |
+| `skills/task-plan/references/draft-review.md` 的「深度」面向 | `sharpen` |
 | `contract/task-contract.md` 的證據等級 | `blast-radius` |
 | `contract/principles.md` 的最小改動、先減再加、改 API 就改完呼叫端、驗證放在邊界、讓型別擋錯、跑幾次結果都一樣、體驗優先、測行為不測實作、做工具不手工 | `principle-laziness-protocol`、`principle-subtract-before-you-add`、`principle-migrate-callers-then-delete-legacy-apis`、`principle-boundary-discipline`、`principle-type-system-discipline`、`principle-make-operations-idempotent`、`principle-experience-first`、`principle-test-behavior-not-implementation`、`principle-build-the-lever`、`principle-model-the-domain`、`principle-minimize-reader-load`、`principle-foundational-thinking`、`principle-separate-before-serializing-shared-state`、`principle-redesign-from-first-principles`、`principle-exhaust-the-design-space`、`principle-outcome-oriented-execution`、`principle-explain-the-number` |
 

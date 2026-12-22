@@ -2,7 +2,7 @@
 
 An opinionated Claude Code plugin (`jill425`) for disciplined agent work: every change goes through a written task, an isolated verifier, and moves on to the next task automatically. Docs and skills are written in Traditional Chinese.
 
-一套給 Claude Code 用的工作流 plugin（plugin 名稱 `jill425`）。核心是 task 單：建單 → 執行 → 隔離驗收 → 完成，接著自動做下一張。搭配反向驗證 TDD、改動影響面分析、把一再出現的錯固化成檢查，以及架構文件、技術文章、圖表、潤稿、AI 日報等工具 skill。
+一套給 Claude Code 用的工作流 plugin（plugin 名稱 `jill425`）。核心是 task 單：建單 → 執行 → 隔離驗收 → 完成，接著自動做下一張。搭配反向驗證 TDD、改動影響面分析、把一再出現的錯固化成檢查，以及架構文件、潤稿等工具 skill。
 
 ## 安裝
 
@@ -122,10 +122,9 @@ claude plugin install jill425@jill425
 | `/jill425:task-dev` | 把一張單做到完成：切片開發、開發中檢查、收尾審查、派驗收、未過原地修 |
 | `/jill425:pair-dev` | 邊做邊看：你一輪說一個需求，每輪看過說「可以」才 commit；收工時依這次的 commit 開單、push、開 PR／MR |
 | `/jill425:task-multi-run` | 依序把待辦派出去做，轉達需要你決定的問題，完成就接下一張 |
-| `/jill425:draft-review` | 計畫審查：落單前拿草稿對照 code，從資料、影響、驗收、深度、前例五個面向找缺口與要你回答的問題 |
 | `/jill425:slice-check` | 計畫對照：拿單和 commit 比對，在背景跑，只回報 |
 | `jill425:task-tester`（agent） | 隔離驗收，依 `## Test 方法` 判定，另列出單上沒要求的 code |
-| `jill425:task-checker`（agent） | 唯讀檢查者，`draft-review` 與 `slice-check` 用它執行 |
+| `jill425:task-checker`（agent） | 唯讀檢查者，`task-plan` 的計畫審查與 `slice-check` 用它執行 |
 | `/jill425:code-impact` | 改動會壞到哪：證明安全的理由，再叫用 `code-attack` 試著弄壞它 |
 | `/jill425:code-attack` | 把改動弄壞：兩個不同模型的攻擊者各自在自己的 worktree 攻擊，也打它的測試；只留主線重跑得出來的發現，重現腳本另外留著，為某張單而跑時連腳本寫回單 |
 | `/jill425:code-design` | 跨模組的改動先設計：從呼叫端用法推出型別與介面，兩個設計者各拿一個不同的設計約束畫方案，逐列對照設計警訊選一個再實作 |
@@ -135,11 +134,7 @@ claude plugin install jill425@jill425
 | `/jill425:rule-enforce` | 同類錯第二次出現就改成會自動擋的檢查，維護對照表 |
 | `/jill425:project-verify` | 產生專案內的 `verify-<app>` skill：啟動、操作、留證據、清理（手動觸發） |
 | `/jill425:doc-arch` | 結構化 Markdown 架構文件（`docs/arch/`） |
-| `/jill425:doc-article` | 把對話整理成技術文章，寫進 Notion（手動觸發） |
 | `/jill425:text-polish` | 依對象與頻道潤稿 |
-| `/jill425:digest-ai` | 每日 AI 技術日報，寫進 Notion（手動觸發） |
-
-Notion 相關 skill 需要接上 Notion MCP；資料庫以名稱搜尋，找不到時會先問要寫到哪。
 
 ## 目錄
 
