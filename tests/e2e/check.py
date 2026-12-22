@@ -41,20 +41,20 @@ def entries(log):
 
 
 def transcript(root):
-    """這個場地最新的對話紀錄裡的每個內容區塊（tool_use、tool_result、文字），附它在不在 sidechain。"""
+    """這個場地最新的對話紀錄裡的每個內容區塊（tool_use、tool_result、文字）。"""
     log = latest_log(root)
     blocks = []
     for entry in entries(log) if log else []:
         content = (entry.get("message") or {}).get("content")
         if isinstance(content, list):
-            blocks += [(bool(entry.get("isSidechain")), c) for c in content]
+            blocks += content
     return blocks
 
 
 def agent_dispatches(blocks):
     """主線每次派 subagent 的 (類型, 模型)。驗收者由執行者派出，不在這裡。"""
     return [(c["input"].get("subagent_type") or "", c["input"].get("model"))
-            for _, c in blocks if c.get("type") == "tool_use" and c.get("name") in ("Agent", "Task")]
+            for c in blocks if c.get("type") == "tool_use" and c.get("name") in ("Agent", "Task")]
 
 
 CLOSING_REVIEW = "刪掉哪些部分後"  # task-dev 收尾審查 brief 裡固定的那一句

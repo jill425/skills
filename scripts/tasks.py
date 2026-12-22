@@ -48,11 +48,11 @@ def backend_of(main):
     if not section:
         sys.exit(f"{claude} 沒有 `## Task 單` 這一節。加上這一節，值從 {choices} 選一個：\n\n## Task 單\n\n- 後端：`local-files`")
     lines = re.findall(r"^- 後端：.*$", section.group(1), re.M)
-    declared = [b for b in BACKENDS if [l.rstrip() for l in lines] == [f"- 後端：`{b}`"]]
-    if not declared:
+    backend = {f"- 後端：`{b}`": b for b in BACKENDS}.get(lines[0].rstrip()) if len(lines) == 1 else None
+    if not backend:
         found = "；".join(lines) or "沒有這一行"
         sys.exit(f"{claude} 的〈Task 單〉一節要剛好有一行 `- 後端：` 加反引號包住的值，值從 {choices} 選一個。現在是：{found}")
-    return declared[0]
+    return backend
 
 
 def lock_of(common, ticket):

@@ -30,8 +30,7 @@ resolve_dir() {
 declared() {
   local common main
   common=$(cd "$dir" && cd "$(git rev-parse --git-common-dir)" 2>/dev/null && pwd -P) || return 1
-  main=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)
-  [[ $common == */.git ]] && main=${common%/.git}
+  if [[ $common == */.git ]]; then main=${common%/.git}; else main=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null); fi
   grep -qE '^## Task 單[[:space:]]*$' "$main/CLAUDE.md" 2>/dev/null
 }
 
