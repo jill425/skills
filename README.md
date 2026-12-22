@@ -51,7 +51,7 @@ claude plugin install jill425@jill425
 
 ## 工作流
 
-不知道從哪開始就打 `/jill425:start`（只能手動叫用），把需求、錯誤訊息或「繼續」丟給它，它會選下面其中一步。
+不知道從哪開始就打 `/jill425:start`（只能手動叫用），把需求、錯誤訊息或「繼續」丟給它，它會先定模式（起新專案、修 bug、開發需求、邊做邊看、只問不開單、推進待辦、回顧），再交給那個模式的 skill；什麼都沒說時它會列出模式讓你選。每個模式的 skill 也能直接叫用。
 
 ```
 /jill425:project-init ──> /jill425:task-plan ──> /jill425:task-dev（一張，你在場）
@@ -115,17 +115,19 @@ claude plugin install jill425@jill425
 
 | 呼叫 | 用途 |
 |---|---|
-| `/jill425:start` | 入口：依專案現況判斷要初始化專案、開需求單、開 bug 單、還是執行待辦（手動觸發） |
+| `/jill425:start` | 入口：依專案現況與你的話定模式，交給對應的 skill；沒說要做什麼時列出模式讓你選（手動觸發） |
 | `/jill425:project-init` | 問答建立專案 CLAUDE.md、README、分階段路線圖、初版架構文件 |
 | `/jill425:task-plan` | 釐清需求，按契約開 task 單 |
+| `/jill425:debug` | 修 bug 的入口：重現、找根因、提出最小修法與完整修法，問過你才改；你選先改再落單（接 `pair-dev`）或先開單再改（接 `task-plan`） |
 | `/jill425:task-dev` | 把一張單做到完成：切片開發、開發中檢查、收尾審查、派驗收、未過原地修 |
-| `/jill425:pair-dev` | 邊做邊看：你一輪說一個需求，每輪看過說「可以」才 commit；收工時依這次的 commit 開單、push、開 PR／MR（手動觸發） |
+| `/jill425:pair-dev` | 邊做邊看：你一輪說一個需求，每輪看過說「可以」才 commit；收工時依這次的 commit 開單、push、開 PR／MR |
 | `/jill425:task-multi-run` | 依序把待辦派出去做，轉達需要你決定的問題，完成就接下一張 |
 | `/jill425:draft-review` | 計畫審查：落單前拿草稿對照 code，從資料、影響、驗收、深度、前例五個面向找缺口與要你回答的問題 |
 | `/jill425:slice-check` | 計畫對照：拿單和 commit 比對，在背景跑，只回報 |
 | `jill425:task-tester`（agent） | 隔離驗收，依 `## Test 方法` 判定，另列出單上沒要求的 code |
 | `jill425:task-checker`（agent） | 唯讀檢查者，`draft-review` 與 `slice-check` 用它執行 |
-| `/jill425:code-impact` | 改動會壞到哪：證明安全的理由，再派兩個不同模型的攻擊者試著弄壞它，只留跑得出來的發現 |
+| `/jill425:code-impact` | 改動會壞到哪：證明安全的理由，再叫用 `code-attack` 試著弄壞它 |
+| `/jill425:code-attack` | 把改動弄壞：兩個不同模型的攻擊者各自在自己的 worktree 攻擊，也打它的測試；只留主線重跑得出來的發現，重現腳本另外留著，為某張單而跑時連腳本寫回單 |
 | `/jill425:code-design` | 跨模組的改動先設計：從呼叫端用法推出型別與介面，兩個設計者各拿一個不同的設計約束畫方案，逐列對照設計警訊選一個再實作 |
 | `/jill425:code-how` | 這段 code 怎麼運作：元件、流程、東西在哪、坑；範圍大時派探索者分頭查再整合 |
 | `/jill425:code-why` | 這段 code 為什麼長這樣：查 git、PR／MR、issue 與接上的文件、聊天、錯誤追蹤，每個結論標證據強度 |
@@ -196,7 +198,7 @@ Requires `git`, `bash` (macOS/Linux; WSL on Windows), and `jq`. Issue backends n
 
 **Workflow**
 
-Start with `/jill425:start` (manual only): give it a request, a bug report, or "continue", and it routes to the right step below.
+Start with `/jill425:start` (manual only): give it a request, a bug report, or "continue". It picks a mode (new project, fix a bug, build a feature, pair, ask without a ticket, work the backlog, reflect) and hands off to that mode's skill; with nothing to go on, it lists the modes and asks. Each mode's skill can also be called directly. `/jill425:debug` reproduces a bug, finds the root cause, proposes a minimal and a full fix, and asks before changing anything: you choose to fix first and write the ticket after (`/jill425:pair-dev`) or write the ticket first (`/jill425:task-plan`). `/jill425:code-attack` sends two attackers on different models to break a diff, a branch, or a ticket's change, each in its own worktree; only findings the main thread can rerun are kept, and when run for a ticket they are written back to it with the reproduction script.
 
 1. `/jill425:project-init` sets up the project's `CLAUDE.md`, README, roadmap, and an architecture doc.
 2. `/jill425:task-plan` writes tickets with four sections: background, goal, approach, and objective test criteria.
