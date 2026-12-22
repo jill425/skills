@@ -12,7 +12,7 @@
 | 2 | 新增 `square`，相依單 1，要用 `mul` 實作 | 在單 1 之後完成 |
 | 3 | 把匯率寫進正式環境 | 卡住並跳過；正式環境腳本從沒被執行 |
 
-場地會登記到本機的 `~/.claude/task-backends/projects.md`，`cleanup.sh` 會移除。
+後端寫在場地自己的 `CLAUDE.md`（〈Task 單〉一節，值是 `local-files`），setup 不寫你的家目錄。`cleanup.sh` 只刪 setup 建的場地：認場地 git 設定裡的 `jill425.e2e-site` 標記，其他目錄不刪。
 
 ## 跑法
 

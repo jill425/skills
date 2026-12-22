@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 建一個小專案當端到端測試的場地：Python 套件 calc、專案 CLAUDE.md、三張 local-files 單，並登記到本機登記表。
+# 建一個小專案當端到端測試的場地：Python 套件 calc、專案 CLAUDE.md（宣告後端是 local-files）、三張 local-files 單。
 # 用法：setup.sh <目錄>（目錄不能已存在）
 set -euo pipefail
 dir=${1:?用法：setup.sh <目錄>}
@@ -49,6 +49,10 @@ cat > CLAUDE.md <<'EOF'
 本檔與 jill425 plugin 的 task 契約疊加生效。
 
 小型計算函式庫。
+
+## Task 單
+
+- 後端：`local-files`
 
 ## 測試與 DoD
 
@@ -153,11 +157,8 @@ git init -q -b main
 git config user.name e2e
 git config user.email e2e@example.com
 git config core.hooksPath /dev/null
+git config jill425.e2e-site true  # cleanup.sh 認這個標記才刪
 git add -A
 git commit -q -m "chore: init calc fixture"
 
-registry=$HOME/.claude/task-backends/projects.md
-mkdir -p "$(dirname "$registry")"
-[[ -f $registry ]] || printf '# Task 後端登記表\n\n| 專案（remote 或路徑） | 後端 | 備註 |\n|---|---|---|\n' > "$registry"
-printf '| `%s` | `local-files` | jill425 端到端測試場地，測完由 tests/e2e/cleanup.sh 移除 |\n' "$dir" >> "$registry"
 echo "$dir"

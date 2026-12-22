@@ -18,7 +18,7 @@ invariant 4（破壞性操作先問人）原本只有文字。無人值守時沒
 - 有人在場：跳出確認。
 - `claude -p` 沒人能回答：官方文件寫 Claude Code 拒絕這個呼叫，理由回給 agent，agent 照契約把單記為卡住。
 - auto 模式、bypassPermissions：官方文件沒寫 hook 的 ask 在這兩個模式下怎麼處理。bypassPermissions 直接回 deny；auto 模式沒有實測過。
-- `JILL425_GUARD=deny`：一律回 deny。無人值守的執行都設它（README〈無人值守〉、`tests/e2e/run.sh`、`tests/ablation/ablate.py`），結果不必依賴上面沒寫明的行為。
+- `JILL425_GUARD=deny`：一律回 deny。無人值守的執行都設它（README〈無人值守〉、`tests/e2e/run.sh`），結果不必依賴上面沒寫明的行為。
 
 目標都在 scratchpad 或暫存目錄裡面的 `rm -rf` 放行，因為契約要求在 scratchpad 開 worktree、用完移除；路徑裡有 `..` 的、整個暫存目錄本身（`/tmp`、`/tmp/*`、scratchpad 根目錄）都不算。bypassPermissions 下的拒絕理由要 agent 請使用者自己跑那個指令。設 `JILL425_GUARD=off` 可關閉。
 

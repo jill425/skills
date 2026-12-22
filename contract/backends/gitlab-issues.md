@@ -2,15 +2,17 @@
 
 task 單是 **GitLab repo 的 issue**，一律用 `glab` 存取。格式與規則見契約 `../task-contract.md`（相對本檔）；本檔只寫這個後端的機制。
 
-**task 位置**：登記表記的 issue repo（`group/project`）。它可以跟 code 不同 repo；下文每個 `glab` 指令都帶 `-R <task 位置>`，同一個 repo 時可省。
+指令一律在專案目錄（或它的 worktree）裡跑，單就開在 `origin` 指的那個 repo。
 
 ## 1. 單存在哪、怎麼讀
 
 ```bash
-glab issue list -R <task 位置>                    # 列出待辦
-glab issue view <iid> -R <task 位置>              # 讀一張的全文
-glab issue view <iid> -R <task 位置> --comments -P 100   # 連執行備註／驗收結果一起讀
+glab issue list                    # 列出待辦
+glab issue view <iid>              # 讀一張的全文
+glab issue view <iid> --comments -P 100   # 連執行備註／驗收結果一起讀
 ```
+
+專案有名叫 `upstream` 的 remote 時（例如 fork 有 `origin` 與 `upstream`），`glab` 會選 `upstream`，單會開到上游去；先跑 `git config remote.origin.glab-resolved base`，`glab` 就固定用 `origin`。
 
 讀一張時一律帶 `--comments -P 100`：body 是現行的規劃，執行備註與驗收結果在 comment。`-P` 預設每頁 20 則、系統留言也算，不帶會漏掉長單後面的留言；超過 100 則用 `glab api "projects/:id/issues/<iid>/notes?per_page=100&sort=asc"` 翻頁讀完。**沒有 comment 不代表沒進度**：做到哪了看分支與 MR（§4），改了什麼看 diff。
 
@@ -19,7 +21,7 @@ glab issue view <iid> -R <task 位置> --comments -P 100   # 連執行備註／�
 body 先寫進本 session 的 scratchpad 目錄再送出（長內容直接塞進 shell 會被逸出弄壞）：
 
 ```bash
-glab issue create -R <task 位置> -t "<動詞開頭的標題>" --description-file <scratchpad>/issue-body.md --yes
+glab issue create -t "<動詞開頭的標題>" --description-file <scratchpad>/issue-body.md --yes
 ```
 
 - `--description-file` 才是讀檔旗標（`-F` 在 glab 是 `--output` 格式，不是 file）。
@@ -29,14 +31,14 @@ glab issue create -R <task 位置> -t "<動詞開頭的標題>" --description-fi
 - 目標單（契約 `../ticket-kinds.md`〈目標〉）的標題前綴「目標：」，例如 `目標：讓測試保持全綠`；其他單的標題不用這個前綴。
 - body 就是契約的四段，不加 frontmatter；編號由 GitLab 給（iid），不自訂。
 
-**body 是現行的規劃**：執行與驗收的產出一律追加 comment。只有 `jill425:task-plan`〈修改既有單〉改 body：`glab issue update <iid> -R <task 位置> --description-file <scratchpad>/issue-body.md`，同時追加一則 `## 規劃更新`（契約〈執行期產出〉）。body 改了就看不到舊版，這一則是驗收的對照依據（`../../docs/adr/0008-editable-issue-body.md`）。
+**body 是現行的規劃**：執行與驗收的產出一律追加 comment。只有 `jill425:task-plan`〈修改既有單〉改 body：`glab issue update <iid> --description-file <scratchpad>/issue-body.md`，同時追加一則 `## 規劃更新`（契約〈執行期產出〉）。body 改了就看不到舊版，這一則是驗收的對照依據（`../../docs/adr/0008-editable-issue-body.md`）。
 
 ## 3. 執行期產出寫哪
 
 一律**追加 comment**，各自成一則、開頭標明類別（內容格式見契約）：
 
 ```bash
-glab issue note <iid> -R <task 位置> -m "## 驗收結果
+glab issue note <iid> -m "## 驗收結果
 ..."
 ```
 
@@ -81,14 +83,14 @@ glab issue note <iid> -R <task 位置> -m "## 驗收結果
   git fetch origin
   git worktree add -b <iid>-<slug> .claude/worktrees/<iid>-<slug> origin/<整合分支>
   ```
-  - 整合分支看登記表的「整合分支」欄；空白時看最近合併的 MR 方向（`glab mr list --merged -P 3`），並補進登記表。
+  - 整合分支讀 git 記的預設分支：`git symbolic-ref --short refs/remotes/origin/HEAD` 印出 `origin/main` 這種形式，去掉 `origin/` 就是 `<整合分支>`。讀不到時（結束碼 128，`fatal: ref refs/remotes/origin/HEAD is not a symbolic ref`）停下問使用者，並提示可以跑 `git remote set-head origin -a` 讓 git 重新記；無人值守時這張單記為卡住。專案 `CLAUDE.md` 寫明整合分支是另一條時，以它為準。
   - 這張單之後的指令都在這個 worktree 裡跑，主目錄留給使用者。接手既有的單時 worktree 已存在就直接用；只有分支時 `git worktree add .claude/worktrees/<iid>-<slug> <iid>-<slug>`。
   - `.claude/worktrees/` 與 worktree 的補件（複製的 `.env`、symlink）在 `git status` 看得到時，寫進 `$(git rev-parse --git-common-dir)/info/exclude`。
 - **分支上的每個 commit 開頭帶 `#<iid>`**（契約〈git commit〉的格式），iid 就是分支名前綴那個號：
   ```
   #21 feat(auth): add login endpoint
   ```
-- MR 標題比照 commit 格式（**同樣帶 `#<iid>` 開頭**）；描述寫這條分支做了什麼，並連回 issue（issue 在別的 repo 時寫 `Closes <group/project>#<iid>`）。單要等部署後確認才關時（判準在契約〈生命週期〉的部署後確認），把 `Closes` 換成 `Related to`：merge 不會關 issue。
+- MR 標題比照 commit 格式（**同樣帶 `#<iid>` 開頭**）；描述寫這條分支做了什麼，並連回 issue。單要等部署後確認才關時（判準在契約〈生命週期〉的部署後確認），把 `Closes` 換成 `Related to`：merge 不會關 issue。
   ```bash
   git push -u origin <iid>-<slug>
   glab mr create -b <整合分支> -t "#<iid> <type>(<scope>): <subject>" -d "<做了什麼>

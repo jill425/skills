@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# task 契約〈git commit〉的兩個檢查，只管登記表查得到的專案（scripts/find-backend.sh）：
+# task 契約〈git commit〉的兩個檢查，只管主目錄 CLAUDE.md 有 `## Task 單` 一節的專案（契約〈Task 後端〉）：
 # - PreToolUse(Bash)：`git add -A`、`git add .`、`git add -u`、`git commit -a` 這類一次 stage 全部的寫法回 deny，要 agent 改用路徑指名。
 #   工作目錄在 scratchpad 或暫存目錄時不管。JILL425_STAGE_CHECK=off 可關閉。
 # - PostToolUse(Bash)：agent 剛做完的 git commit 訊息不符格式就 exit 2，把問題回饋給 agent 去 amend。
@@ -25,9 +25,13 @@ resolve_dir() {
   git -C "$dir" rev-parse --git-dir >/dev/null 2>&1
 }
 
-registered() {
-  (cd "$dir" && "${BASH_SOURCE[0]%/*}/../scripts/find-backend.sh") >/dev/null 2>&1
-  case $? in 0|2) return 0 ;; *) return 1 ;; esac
+# 這個專案有沒有用這套流程：只看標題，不看宣告的值。讀主目錄（所有 worktree 共用的那個工作目錄）的 CLAUDE.md，
+# worktree 自己那一份不看：宣告剛補上、還沒併進整合分支時，從舊 commit 切出的 worktree 裡沒有這一節。
+declared() {
+  local common main
+  common=$(cd "$dir" && cd "$(git rev-parse --git-common-dir)" 2>/dev/null && pwd -P) || return 1
+  if [[ $common == */.git ]]; then main=${common%/.git}; else main=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null); fi
+  grep -qE $'^## Task 單[ \t\r]*$' "$main/CLAUDE.md" 2>/dev/null  # 行尾只容許空白、tab、CR，跟 scripts/tasks.py 一致，不隨 locale 變
 }
 
 if [[ $event == PreToolUse ]]; then
@@ -41,7 +45,7 @@ if [[ $event == PreToolUse ]]; then
     [[ -n $tmp ]] && tmp=$(cd "$tmp" 2>/dev/null && pwd -P)
     [[ -n $tmp && $top == "$tmp"/* ]] && exit 0
   done
-  registered || exit 0
+  declared || exit 0
   reason="jill425 契約〈git commit〉：只 stage 這張單改的檔。改用 \`git add <路徑>…\` 指名（\`git status --short\` 看得到改了哪些檔），再 \`git commit\` 不帶 -a。開工前就在 \`git status\` 裡的檔與 worktree 的補件不要加。"
   jq -n --arg r "$reason" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $r}}'
   exit 0
@@ -52,7 +56,7 @@ resolve_dir || exit 0
 committed=$(git -C "$dir" log -1 --format=%ct 2>/dev/null)
 [[ -n $committed ]] || exit 0
 (( $(date +%s) - committed > 120 )) && exit 0
-registered || exit 0
+declared || exit 0
 
 msg=$(git -C "$dir" log -1 --format=%B)
 subject=$(head -1 <<<"$msg")

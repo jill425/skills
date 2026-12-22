@@ -11,4 +11,4 @@
 5. 「完成」在這個後端是什麼動作；設定自動 merge 時用什麼指令；相依的前一張還沒合併時，下一張怎麼開工。
 6. 這個後端的命名與關聯慣例（分支與 worktree 的起點和位置、編號、連結、相依寫在哪）。
 
-寫完後在 `../task-contract.md`〈Task 後端〉與 `projects.template.md` 補上這個後端的名字。
+寫完後在 `../task-contract.md`〈Task 後端〉補上這個後端的名字，`../../scripts/tasks.py` 的 `BACKENDS` 也要加：沒加的話，專案宣告這個值會被當成不合法。

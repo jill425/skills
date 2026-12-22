@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """單的狀態與收尾：照 adapter §4 的規則推導每張單現在的狀態，列出合併或關閉之後可以清的東西。
 
+單放在哪看主目錄 CLAUDE.md 的〈Task 單〉一節（契約〈Task 後端〉）；在 worktree 裡跑也是讀主目錄那一份。
+
 用法（在專案目錄或它的 worktree 裡跑）：
   tasks.py list [--all]          每張單的狀態、能不能開工、相依、鎖與標記；預設不列沒有標記的完成單。
                                  還沒開工卻有續做錨點的單標「卡住」，不列為可開工
@@ -8,7 +10,7 @@
   tasks.py prune-decisions [--dry-run]  刪掉決策紀錄裡已關閉的單的列（回顧跑完才清，契約〈生命週期〉）
 
 「已關閉」：local-files 是 status Verified，gitlab-issues 是 issue 不在 open 清單裡。
-exit code：0 正常／1 登記表查不到這個專案／3 這個後端還沒支援，或查不到單（不輸出半套結果）。
+exit code：0 正常／1 CLAUDE.md 沒有合法的〈Task 單〉宣告／3 這個後端還沒支援，或查不到單（不輸出半套結果）。
 v1 支援 local-files 與 gitlab-issues；github-issues 照 adapter §4 手動推導。
 """
 import argparse
@@ -28,6 +30,7 @@ LOCAL_STATUS = {"Not started": "待辦", "In progress": "執行中", "In review"
 SECTION_END = re.compile(r"^\*\*(單上沒要求的 code|部署後確認|⚠ 缺漏)", re.M)
 VERSION = re.compile(r"驗收(?:版本|的 commit)\**[:：]?\s*`?([0-9a-f]{7,40})")
 POST_DEPLOY = re.compile(r"〔部署後〕|〔部署前，人工〕")
+BACKENDS = ("github-issues", "gitlab-issues", "local-files")
 
 
 def run(args, cwd, check=True):
@@ -37,18 +40,19 @@ def run(args, cwd, check=True):
     return done.stdout
 
 
-def backend_of(repo):
-    """登記表裡這個專案的那一列：{欄名: 值}。"""
-    done = subprocess.run([str(Path(__file__).with_name("find-backend.sh"))], cwd=repo, capture_output=True, text=True)
-    if done.returncode != 0:
-        print(done.stderr.strip() or done.stdout.strip(), file=sys.stderr)
-        sys.exit(1)
-    registry = Path(os.environ.get("JILL425_REGISTRY", Path.home() / ".claude/task-backends/projects.md"))
-    cells = lambda line: [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
-    header = next((cells(l) for l in registry.read_text().splitlines() if l.startswith("| 專案")), [])
-    row = dict(zip(header, cells(done.stdout.splitlines()[0])))
-    row["後端"] = row.get("後端") or cells(done.stdout.splitlines()[0])[1]
-    return row
+def backend_of(main):
+    """主目錄 CLAUDE.md 的〈Task 單〉一節宣告的後端；沒有這一節、或宣告不合法就停。"""
+    claude = main / "CLAUDE.md"
+    choices = "、".join(f"`{b}`" for b in BACKENDS)
+    text = claude.read_text(encoding="utf-8", errors="replace") if claude.is_file() else ""
+    section = re.search(r"^## Task 單[ \t]*$(.*?)(?=^## |\Z)", text, re.M | re.S)
+    if not section:
+        sys.exit(f"{claude} 沒有 `## Task 單` 這一節。加上這一節，值從 {choices} 選一個：\n\n## Task 單\n\n- 後端：`local-files`")
+    lines = re.findall(r"^- 後端：.*$", section.group(1), re.M)
+    backend = {f"- 後端：`{b}`": b for b in BACKENDS}.get(lines[0].rstrip()) if len(lines) == 1 else None
+    if not backend:
+        sys.exit(f"{claude} 的〈Task 單〉一節要剛好有一行 `- 後端：` 加反引號包住的值，值從 {choices} 選一個。")
+    return backend
 
 
 def lock_of(common, ticket):
@@ -145,11 +149,6 @@ def glab(repo, path):
         page += 1
 
 
-def issue_project(row):
-    where = row.get("task 位置", "")
-    return f"projects/{urllib.parse.quote(where, safe='')}" if "/" in where else "projects/:id"
-
-
 def branch_heads(repo):
     """{分支名: sha}，本機優先；origin 的只在本機沒有時用。"""
     heads = {}
@@ -159,16 +158,15 @@ def branch_heads(repo):
     return heads
 
 
-def gitlab_tickets(repo, common, row):
-    project = issue_project(row)
+def gitlab_tickets(repo, common):
     heads = branch_heads(repo)
     requests = {m["source_branch"] for m in glab(repo, "projects/:id/merge_requests?state=opened")}
     tickets = []
-    for issue in glab(repo, f"{project}/issues?state=opened"):
+    for issue in glab(repo, "projects/:id/issues?state=opened"):
         iid = str(issue["iid"])
         goal = issue["title"].startswith("目標：")
         branch = next((b for b in heads if b.startswith(iid + "-")), None)
-        notes = [n["body"].lstrip() for n in glab(repo, f"{project}/issues/{iid}/notes?sort=desc") if not n["system"]]
+        notes = [n["body"].lstrip() for n in glab(repo, f"projects/:id/issues/{iid}/notes?sort=desc") if not n["system"]]
         result = next((b for b in notes if b.startswith("## 驗收結果")), None)
         verdict, version = parse_verdict(result) if result else (None, None)
         state, flags = derive_state(bool(branch), branch in requests, verdict, version, heads.get(branch))
@@ -194,28 +192,29 @@ def with_startable(tickets, closed):
 
 
 def setting(repo):
-    """(git 的共用目錄, 主目錄, 登記表那一列)；後端還沒支援就停。"""
+    """(git 的共用目錄, 主目錄, 後端)；後端還沒支援就停。"""
     common = (repo / run(["git", "rev-parse", "--git-common-dir"], repo).strip()).resolve()
-    row = backend_of(repo)
-    if row["後端"] not in ("local-files", "gitlab-issues"):
-        print(f"tasks.py 還沒支援 {row['後端']}：照 adapter §4 手動推導。", file=sys.stderr)
+    main = common.parent if common.name == ".git" else repo
+    backend = backend_of(main)
+    if backend not in ("local-files", "gitlab-issues"):
+        print(f"tasks.py 還沒支援 {backend}：照 adapter §4 手動推導。", file=sys.stderr)
         sys.exit(UNSUPPORTED)
-    return common, (common.parent if common.name == ".git" else repo), row
+    return common, main, backend
 
 
-def open_tickets(repo, main, common, row):
+def open_tickets(repo, main, common, backend):
     """還沒關閉的單號。"""
-    if row["後端"] == "local-files":
+    if backend == "local-files":
         return {t["id"] for t in local_tickets(main, common) if not t["closed"]}
-    return {str(i["iid"]) for i in glab(repo, f"{issue_project(row)}/issues?state=opened")}
+    return {str(i["iid"]) for i in glab(repo, "projects/:id/issues?state=opened")}
 
 
 def cmd_list(repo, args):
-    common, main, row = setting(repo)
-    if row["後端"] == "local-files":
+    common, main, backend = setting(repo)
+    if backend == "local-files":
         tickets = with_startable(local_tickets(main, common), lambda _id: False)
     else:
-        tickets = with_startable(gitlab_tickets(repo, common, row), lambda _id: True)
+        tickets = with_startable(gitlab_tickets(repo, common), lambda _id: True)
     print("| 單號 | 狀態 | 可開工 | 相依 | 鎖 | 標記 | 標題 |\n|---|---|---|---|---|---|---|")
     for t in tickets:
         if t["closed"] and not t["flags"] and not args.all:
@@ -244,9 +243,9 @@ def ticket_of(name):
 
 
 def cmd_cleanup(repo, args):
-    common, main, row = setting(repo)
-    open_ids = open_tickets(repo, main, common, row)
-    gitlab = row["後端"] == "gitlab-issues"
+    common, main, backend = setting(repo)
+    open_ids = open_tickets(repo, main, common, backend)
+    gitlab = backend == "gitlab-issues"
     temp = [d.rstrip("/") + "/" for d in ("/tmp", "/private/tmp", os.path.realpath(tempfile.gettempdir()))]
     lines = []
     for lock in sorted((common / "jill425").glob("task-*.lock")):
@@ -298,13 +297,13 @@ def kept_rows(log, open_ids):
 
 
 def cmd_prune(repo, args):
-    common, main, row = setting(repo)
+    common, main, backend = setting(repo)
     log = common / "jill425" / "decisions.tsv"
     if not log.exists():
         print(f"沒有決策紀錄：{log}")
         return
     rows = log.read_text().splitlines()
-    kept = kept_rows(log, open_tickets(repo, main, common, row))
+    kept = kept_rows(log, open_tickets(repo, main, common, backend))
     gone = sorted({i for r in rows[1:] if r not in kept for i in ticket_ids(r)}, key=int)
     print(f"{'會刪' if args.dry_run else '刪掉'} {len(rows) - 1 - len(kept)} 列（單 {'、'.join('#' + i for i in gone) or '無'}），留 {len(kept)} 列：{log}")
     if not args.dry_run and len(kept) < len(rows) - 1:

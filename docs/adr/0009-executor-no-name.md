@@ -36,5 +36,5 @@
 - 不帶 `name` 的執行者底下，背景派的 `slice-check` 能不能送回執行者沒有驗過；停住檢查的理由請它先做前景能做的事，沒得做就把還沒回來的報告寫進〈交回〉。
 - 它是絆線：只檢查格式，不判斷內容真假。執行者寫一個假問題就過得了，主線會把那個問題轉給使用者，看得出來。
 - name 檢查只認 task-multi-run 的 brief 字樣，主線改寫 brief 時可能漏擋；要帶 name 的其他派工不受影響。
-- ablation 設 `JILL425_STOP_CHECK=off`：停住檢查多出的回合會讓比較偏掉。e2e 不關。
+- `JILL425_STOP_CHECK=off` 可以關掉停住檢查。它原本是給 ablation 比較用的（停住檢查多出的回合會讓比較偏掉）；ablation 已在 issue #3 刪除，開關留著。e2e 不關。
 - 出處：code.claude.com/docs/en/hooks.md（SubagentStop 的輸入與 `decision: block`、PreToolUse 的 `permissionDecision`）。

@@ -9,7 +9,7 @@
 | [0001](0001-different-model-checkers.md) | 檢查的一方用跟執行者不同的模型 | 採用 |
 | [0002](0002-dispatch-checkers-directly.md) | 計畫審查直接派 task-checker，不經過 fork 型 skill | 採用 |
 | [0003](0003-reverse-verify-tests.md) | 用拿掉實作的反向驗證判斷測試有沒有鑑別力 | 採用 |
-| [0004](0004-local-registry.md) | 後端登記表只存在本機 | 採用 |
+| [0004](0004-local-registry.md) | 後端登記表只存在本機 | 被 0015 取代 |
 | [0005](0005-subagent-depth-limit.md) | subagent 層數限制寫在契約裡 | 採用 |
 | [0006](0006-file-line-in-tickets.md) | 單上寫實際讀過的檔案路徑 | 採用 |
 | [0007](0007-guard-hook-ask.md) | 破壞性操作用 PreToolUse hook 回 ask | 採用 |
@@ -20,3 +20,4 @@
 | [0012](0012-ticket-tier.md) | 檢查的份量在開單時定成檔次，寫在單上 | 採用 |
 | [0013](0013-backout-on-the-ticket.md) | 會部署的單在建單時寫退路，沒有就照實寫沒有 | 採用 |
 | [0014](0014-task-pair-user-verified.md) | 邊做邊看的單由使用者親自驗收，不派 task-tester | 採用 |
+| [0015](0015-backend-in-claude-md.md) | task 後端宣告寫在專案 `CLAUDE.md`，不用本機登記表 | 採用 |
