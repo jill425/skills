@@ -48,7 +48,7 @@
 
 | 場景 | 誰派 | 模型 | effort |
 |---|---|---|---|
-| 攻擊者 A／B | `jill425:code-impact` | `opus`／`sonnet` | `high` |
+| 攻擊者 A／B | `jill425:code-attack` | `opus`／`sonnet` | `high` |
 | 設計者 A／B | `jill425:code-design` | `opus`／`sonnet` | `high` |
 | how 探索者／解說者 | `jill425:code-how` | `sonnet`／`opus` | `medium`／`high` |
 | why 調查者／彙整者 | `jill425:code-why` | `sonnet`／`opus` | `medium`／`high` |
