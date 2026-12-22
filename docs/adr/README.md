@@ -19,3 +19,4 @@
 | [0011](0011-derived-state-script.md) | 單的狀態用腳本推導，驗收結果記驗收版本，清理只列不刪 | 採用 |
 | [0012](0012-ticket-tier.md) | 檢查的份量在開單時定成檔次，寫在單上 | 採用 |
 | [0013](0013-backout-on-the-ticket.md) | 會部署的單在建單時寫退路，沒有就照實寫沒有 | 採用 |
+| [0014](0014-pair-dev-user-verified.md) | 邊做邊看的單由使用者親自驗收，不派 task-tester | 採用 |
