@@ -136,7 +136,6 @@ claude plugin install jill425@jill425
 | `/jill425:project-verify` | 產生專案內的 `verify-<app>` skill：啟動、操作、留證據、清理（手動觸發） |
 | `/jill425:doc-arch` | 結構化 Markdown 架構文件（`docs/arch/`） |
 | `/jill425:doc-article` | 把對話整理成技術文章，寫進 Notion（手動觸發） |
-| `/jill425:diagram-mermaid` | 深色技術風 Mermaid 圖（手動觸發） |
 | `/jill425:text-polish` | 依對象與頻道潤稿 |
 | `/jill425:digest-ai` | 每日 AI 技術日報，寫進 Notion（手動觸發） |
 
