@@ -4,7 +4,7 @@
 
 ## 背景
 
-原本的 `task-executor` agent 已併進 `jill425:task-dev`，改由 `jill425:task-multi-run` 派一般 subagent 照 `task-dev` 做。這樣一來，執行者在第一層，它派的收尾審查者、驗收者、檢查者在第二層，`code-impact` 的攻擊者與 `code-design` 的設計者在第三層。
+原本的 `task-executor` agent 已併進 `jill425:task-dev`，改由 `jill425:task-multi-run` 派一般 subagent 照 `task-dev` 做。這樣一來，執行者在第一層，它派的收尾審查者、驗收者、檢查者在第二層，`code-attack` 的攻擊者（當時這一步還在 `code-impact` 裡）與 `code-design` 的設計者在第三層。
 
 Claude Code 的 sub-agents 文件寫明預設最多到主對話以下三層（"up to three layers below the main conversation"）。設計當時評估過：`task-multi-run` → `task-dev` → `code-impact` → 攻擊者剛好碰到這個上限，可以跑，但沒有餘裕。
 
