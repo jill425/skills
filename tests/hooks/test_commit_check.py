@@ -1,6 +1,6 @@
 """hooks/commit-check.sh 的回歸案例。
-PostToolUse：commit 之後，看它放行（0）還是要 agent 改訊息（2）。PreToolUse：大範圍的 stage 在登記過的專案被擋。
-兩者都只管登記表查得到的專案。"""
+PostToolUse：commit 之後，看它放行（0）還是要 agent 改訊息（2）。PreToolUse：大範圍的 stage 被擋。
+兩者都只管主目錄 CLAUDE.md 有 `## Task 單` 一節的專案。"""
 import json
 import os
 import shutil
@@ -14,6 +14,9 @@ CHECK = REPO / "hooks/commit-check.sh"
 SHELLS = sorted({p for p in ("/bin/bash", shutil.which("bash")) if p and Path(p).exists()})
 
 
+DECLARED = "# p\n\n## Task 單\n\n- 後端：`local-files`\n"
+
+
 def git(cwd, *args):
     subprocess.run(["git", "-C", str(cwd), "-c", "user.name=t", "-c", "user.email=t@example.com",
                     "-c", "core.hooksPath=/dev/null", *args], check=True, capture_output=True)
@@ -25,15 +28,13 @@ def check(request, tmp_path):
     repo.mkdir()
     git(repo, "init", "-q", "-b", "main")
 
-    registry = tmp_path / "projects.md"
-    registry.write_text(f"| 專案 | 後端 | 備註 |\n|---|---|---|\n| `{repo.resolve()}` | `local-files` | x |\n")
+    (repo / "CLAUDE.md").write_text(DECLARED)
 
-    def run(command, message=None, cwd=None, event="PostToolUse", registered=True, **extra):
+    def run(command, message=None, cwd=None, event="PostToolUse", **extra):
         if message is not None:
             git(repo, "commit", "-q", "--allow-empty", "-m", message)
         payload = {"hook_event_name": event, "tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd or repo)}
         env = {k: v for k, v in os.environ.items() if not k.startswith("JILL425_")}
-        env["JILL425_REGISTRY"] = str(registry if registered else tmp_path / "none.md")
         env["TMPDIR"] = "/var/folders/xx/T/"
         env.update(extra)
         done = subprocess.run([request.param, CHECK], input=json.dumps(payload), env=env, capture_output=True, text=True)
@@ -82,9 +83,39 @@ def test_passes_when_the_repo_has_no_commit_yet(check):
     assert check("git commit -m 'feat: x'") == 0
 
 
-def test_leaves_projects_outside_the_registry_alone(check):
-    assert check("git commit -m x", "Fix typo in readme", registered=False) == 0
-    assert check("git add -A", event="PreToolUse", registered=False) == "pass"
+@pytest.mark.parametrize("claude_md", [
+    None, "# p\n", DECLARED.replace("## Task 單", "## 其他"), DECLARED.replace("## Task 單", "### Task 單"),
+    DECLARED.replace("## Task 單", "## Task 單位"), DECLARED.replace("## Task 單", "說明見 ## Task 單"),
+], ids=["no-file", "no-section", "line-under-another-heading", "deeper-heading", "longer-heading", "heading-inside-a-line"])
+def test_only_checks_projects_whose_claude_md_has_the_section(check, claude_md):
+    assert check("git add -A", event="PreToolUse") == "deny"
+    assert check("git commit -m x", "Fix typo in readme") == 2
+    (check.repo / "CLAUDE.md").unlink()
+    if claude_md is not None:
+        (check.repo / "CLAUDE.md").write_text(claude_md)
+    assert check("git add -A", event="PreToolUse") == "pass"
+    assert check("git commit -m x", "Fix typo in readme") == 0
+
+
+@pytest.mark.parametrize("claude_md", [
+    DECLARED.replace("local-files", "jira"), "## Task 單\n", DECLARED.replace("\n", "\r\n"), "## Task 單  \n- 後端：`local-files`\n",
+], ids=["unknown-value", "no-line", "crlf", "trailing-whitespace"])
+def test_checks_on_the_heading_alone_whatever_the_declared_value(check, claude_md):
+    (check.repo / "CLAUDE.md").write_bytes(claude_md.encode())
+    assert check("git add -A", event="PreToolUse") == "deny"
+    assert check("git commit -m x", "Fix typo in readme") == 2
+
+
+def test_a_worktree_is_checked_by_the_claude_md_of_the_main_checkout(check, tmp_path):
+    """宣告剛補上、還沒 commit 時，從舊 commit 切出的 worktree 裡沒有這一節。"""
+    git(check.repo, "commit", "-q", "--allow-empty", "-m", "chore: base")
+    worktree = tmp_path / "wt"
+    git(check.repo, "worktree", "add", "-q", str(worktree))
+    assert not (worktree / "CLAUDE.md").exists()
+    assert check("git add -A", event="PreToolUse", cwd=worktree) == "deny"
+    (worktree / "CLAUDE.md").write_text(DECLARED)
+    (check.repo / "CLAUDE.md").unlink()
+    assert check("git add -A", event="PreToolUse", cwd=worktree) == "pass"
 
 
 @pytest.mark.parametrize("command", [
@@ -92,7 +123,7 @@ def test_leaves_projects_outside_the_registry_alone(check):
     "git add src/ . ", "git commit -am 'feat: x'", "git commit -a -m 'feat: x'", "git commit --all -m 'feat: x'",
     'cd "{repo}" && git add -A', 'git -C "{repo}" add .', "git add :/",
 ])
-def test_denies_staging_everything_in_a_registered_project(check, tmp_path, command):
+def test_denies_staging_everything_in_a_project_with_the_section(check, tmp_path, command):
     cwd = tmp_path if "{repo}" in command else None
     assert check(command.format(repo=check.repo), event="PreToolUse", cwd=cwd) == "deny"
 
