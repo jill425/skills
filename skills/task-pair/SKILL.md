@@ -50,7 +50,7 @@ description: 邊做邊看：使用者一輪說一個需求，每輪親自看過�
    ✅ 完成（每輪）：使用者說了「可以」，這一輪的 commit 已進分支；或使用者說了收工。
 
 3. **收工：檢查整條分支**：對這次開發的完整 diff（`git diff <開工的 commit>..HEAD`）做一次，先 `simplify` 再 `code-review`。diff 只有文件與設定檔時跳過這一步。
-   - 叫用 `simplify`。它會直接改檔：改完重跑步驟 2 的檢查，照步驟 2 的格式回報它改了什麼，使用者說「可以」才 commit。使用者不要的改動原地改回，不用 `git checkout`、`git stash`：開工時就在 `git status` 裡的改動要留著。
+   - 叫用 `simplify`，範圍指定 `<開工的 commit>..HEAD`；開工時就在 `git status` 裡的檔不交給它。它會直接改檔：改完重跑步驟 2 的檢查，照步驟 2 的格式回報它改了什麼，使用者說「可以」才 commit。使用者不要的改動原地改回，不用 `git checkout`、`git stash`：開工時就在 `git status` 裡的改動要留著。
    - 叫用 `code-review`（level low）審同一份 diff。發現只列不修：每條附 `檔案:行` 與建議的改法，由使用者挑要修哪幾條；要修的每條照步驟 2 當一輪做。使用者決定不修的，步驟 5 寫進驗收結果的「⚠ 缺漏／風險」。
    ✅ 完成：`simplify` 的改動已 commit 或改回；`code-review` 的每條發現都有使用者的決定，要修的都已各自做完一輪；或這次的 diff 只有文件與設定檔。
 

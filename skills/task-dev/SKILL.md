@@ -32,7 +32,7 @@ description: 開發一張 task 單到完成：使用者要做、繼續或修正�
    ✅ 完成：每個切片的 DoD 指令全綠；每個切片都有一份計畫對照報告、而且每一條都有處置，或這張單是上面寫明跳過計畫對照的那幾種（調查、原型、檔次是輕）。
 
 3. **收尾**（一張單一次；調查與原型單跳過）：對這張單相對基底的完整 diff：
-   - 叫用 `simplify`；檔次是輕的單跳過，由收尾審查對照 `principles.md` 接手。
+   - 叫用 `simplify`，範圍指定這張單相對基底的 diff（`<基底>..HEAD`，基底照 `${CLAUDE_PLUGIN_ROOT}/contract/tdd-evidence.md`〈基底〉）；檔次是輕的單跳過，由收尾審查對照 `principles.md` 接手。
    - **收尾審查**：不自己評自己的 diff。派一個新的 `general-purpose` subagent，模型照 `dispatch.md`〈模型分配〉的收尾審查場景；它看不到你的推理，brief 只有單號、契約與 adapter 的路徑、這張單的分支，以及這段指示：
      > 全程只回報，工作目錄維持原樣；要試著刪掉或改動來驗證時，在 scratchpad 開 worktree，用完移除。審這張單相對基底（照 `${CLAUDE_PLUGIN_ROOT}/contract/tdd-evidence.md`〈基底〉）的 diff：(1) 叫用 `code-review`（level low）；(2) 對照 `${CLAUDE_PLUGIN_ROOT}/contract/principles.md` 逐條檢查；(3) 回答「這份 diff 刪掉哪些部分後，Test 方法仍然全過」，列出那些部分與只為它而寫的測試；(4) diff 碰到 token、個資或 DB 寫入時，直接讀這份 diff 從安全面審（這一項自己審，不叫用 skill）：認證與授權繞過、注入、token 或個資進 log 與錯誤訊息、TLS 驗證，只報信心 8 以上的，附利用情境。每條發現附 `檔案:行` 與契約〈證據等級〉；沒有發現就寫「無」。
 
