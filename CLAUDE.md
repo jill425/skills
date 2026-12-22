@@ -34,7 +34,7 @@
 
 | 改動 | 一起改 |
 |---|---|
-| 新增、改名、刪除 skill 或 agent | `README.md` 的 Skill 一覽（中英兩段）、`skills/task-start/SKILL.md` 的路由表 |
+| 新增、改名、刪除 skill 或 agent | `README.md` 的 Skill 一覽、`skills/task-start/SKILL.md` 的路由表 |
 | 改寫自 pstack 或其他第三方的內容 | `THIRD_PARTY_NOTICES.md` 的對照表 |
 | 新增會自動擋的檢查（hook、腳本） | `contract/enforcement.md` 一列，附怎麼驗它真的會擋；`README.md`〈裝了之後會改變什麼〉 |
 | 改契約裡的詞或角色名稱 | `GLOSSARY.md` |
