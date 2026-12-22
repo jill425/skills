@@ -154,7 +154,7 @@ def branch_heads(repo):
     heads = {}
     for line in run(["git", "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/remotes/origin", "refs/heads"], repo).splitlines():
         name, sha = line.split()
-        heads[name.removeprefix("origin/")] = sha
+        heads.setdefault(name.removeprefix("origin/"), sha)  # for-each-ref 照 refname 排：refs/heads 在 refs/remotes 前面
     return heads
 
 

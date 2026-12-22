@@ -209,6 +209,18 @@ def branch(repo, name):
     return git(repo, "rev-parse", name)
 
 
+def test_a_local_branch_wins_over_the_same_branch_on_origin(tmp_path):
+    git(tmp_path, "init", "-q", "-b", "main")
+    git(tmp_path, "commit", "-q", "--allow-empty", "-m", "chore: pushed")
+    pushed = git(tmp_path, "rev-parse", "HEAD")
+    for name in ("main", "9-only-on-origin"):
+        git(tmp_path, "update-ref", f"refs/remotes/origin/{name}", pushed)
+    git(tmp_path, "commit", "-q", "--allow-empty", "-m", "chore: not pushed yet")
+    heads = tasks.branch_heads(tmp_path)
+    assert heads["main"] == git(tmp_path, "rev-parse", "HEAD") != pushed
+    assert heads["9-only-on-origin"] == pushed
+
+
 def gitlab_answers(sha):
     """假的 glab 要回的資料：每種狀態一張開著的 issue，加上已關閉的單留下的分支對應的已合併 MR。sha 是 {分支: commit}。"""
     passed, failed = (lambda name: PASSED.replace("0a1b2c3", sha[name][:7])), (lambda name: FAILED.replace("4d5e6f7", sha[name][:7]))
