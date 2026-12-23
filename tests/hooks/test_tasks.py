@@ -242,7 +242,7 @@ def gitlab_answers(sha):
 
 
 def issue_site(tmp, backend, cli):
-    """宣告 backend 的專案，PATH 最前面放假的 cli，它照 <tmp>/api.json 回答。回 (repo, 子行程的環境)。"""
+    """宣告 backend 的專案，PATH 最前面放假的 cli。回 run(answers, *args)：讓假的 cli 照 answers 回答，跑 tasks.py，回 (結束碼, stdout, stderr)。"""
     repo, bin_dir, temp = tmp / "proj", tmp / "bin", tmp / "temp"
     for d in (repo, bin_dir, temp):
         d.mkdir()
@@ -251,20 +251,28 @@ def issue_site(tmp, backend, cli):
     (repo / "CLAUDE.md").write_text(declare(backend))
     git(repo, "add", "CLAUDE.md")
     git(repo, "commit", "-q", "-m", "chore: init")
-    return repo, {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "FAKE_API": str(tmp / "api.json"), "TMPDIR": str(temp)}
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "FAKE_API": str(tmp / "api.json"), "TMPDIR": str(temp)}
+
+    def run(answers, *args):
+        (tmp / "api.json").write_text(json.dumps(answers))
+        done = subprocess.run([sys.executable, str(SCRIPT), *args], cwd=repo, capture_output=True, text=True, env=env)
+        return done.returncode, done.stdout, done.stderr
+
+    run.repo = repo
+    return run
 
 
 def gitlab_transcript(tmp_path):
     """建一個宣告 gitlab-issues 的專案，跑 list、cleanup、prune-decisions，回三段輸出（路徑換成佔位字）。"""
     tmp = tmp_path.resolve()
-    repo, env = issue_site(tmp, "gitlab-issues", "glab")
-    temp, wt = tmp / "temp", tmp / "wt"
+    site = issue_site(tmp, "gitlab-issues", "glab")
+    repo, temp, wt = site.repo, tmp / "temp", tmp / "wt"
     sha = {name: branch(repo, name) for name in ("2-doing", "3-review", "4-rework", "5-resubmitted", "6-done", "11-moved",
                                                  "90-merged", "91-differs", "92-unmerged", "93-fix/slash")}
     git(repo, "update-ref", "refs/remotes/origin/94-remote-only", sha["90-merged"])
     for path, ref in ((wt / "3-review", "3-review"), (wt / "90-merged", "90-merged"), (wt / "91-differs", "91-differs"),
                       (wt / "95-detached", "--detach"), (wt / "gone", "--detach"), (temp / "scratch", "--detach")):
-        git(repo, "worktree", "add", "-q", str(path), *([ref] if ref != "--detach" else ["--detach"]))
+        git(repo, "worktree", "add", "-q", str(path), ref)
     (wt / "91-differs/uncommitted.txt").write_text("x")
     shutil.rmtree(wt / "gone")
     state = repo / ".git/jill425"
@@ -274,11 +282,10 @@ def gitlab_transcript(tmp_path):
     old = time.time() - 3 * 3600
     os.utime(state / "task-2.lock", (old, old))
     (state / "decisions.tsv").write_text("時間\t單號\t角色\t決定\n" + "".join(f"t\t{n}\tdev\tx\n" for n in ("2", "90", "-", "2,90", "91")))
-    (tmp / "api.json").write_text(json.dumps(gitlab_answers(sha)))
-    parts = []
+    answers, parts = gitlab_answers(sha), []
     for args in (["list"], ["cleanup", "--decisions"], ["prune-decisions", "--dry-run"]):
-        done = subprocess.run([sys.executable, str(SCRIPT), *args], cwd=repo, capture_output=True, text=True, env=env)
-        parts.append(f"$ tasks.py {' '.join(args)}\nexit={done.returncode}\n{done.stdout}{done.stderr}")
+        code, out, err = site(answers, *args)
+        parts.append(f"$ tasks.py {' '.join(args)}\nexit={code}\n{out}{err}")
     return "\n".join(parts).replace(str(SCRIPT), "<tasks.py>").replace(str(tmp), "<tmp>")
 
 
@@ -310,16 +317,7 @@ def github_answers(issues, open_pulls=()):
 @pytest.fixture
 def github(tmp_path):
     """宣告 github-issues 的專案。github(answers, *args) 用假的 gh 跑 tasks.py，回 (結束碼, stdout, stderr)。"""
-    tmp = tmp_path.resolve()
-    repo, env = issue_site(tmp, "github-issues", "gh")
-
-    def run(answers, *args):
-        (tmp / "api.json").write_text(json.dumps(answers))
-        done = subprocess.run([sys.executable, str(SCRIPT), *args], cwd=repo, capture_output=True, text=True, env=env)
-        return done.returncode, done.stdout, done.stderr
-
-    run.repo = repo
-    return run
+    return issue_site(tmp_path.resolve(), "github-issues", "gh")
 
 
 def test_lists_github_issues_in_the_same_table(github):
@@ -361,7 +359,7 @@ def test_github_list_prints_no_table_when_a_later_call_fails(github):
     answers = github_answers({1: ("讀得到", "", []), 2: ("讀留言時失敗", "", [])})
     answers[gh_comments(2)] = {"fail": "gh: Bad credentials (HTTP 401)"}
     code, out, err = github(answers, "list")
-    assert (code, out) == (tasks.UNSUPPORTED, "")
+    assert (code, out) == (tasks.FETCH_FAILED, "")
     assert err == f"查 GitHub 失敗（{gh_comments(2)}）：gh: Bad credentials (HTTP 401)\n"
 
 

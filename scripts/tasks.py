@@ -24,7 +24,7 @@ import time
 import urllib.parse
 from pathlib import Path
 
-UNSUPPORTED = 3
+FETCH_FAILED = 3
 LOCAL_STATUS = {"Not started": "待辦", "In progress": "執行中", "In review": "待測", "Done": "待測",
                 "Failed": "修正重做", "Verified": "完成", "Passed": "完成"}
 SECTION_END = re.compile(r"^\*\*(單上沒要求的 code|部署後確認|⚠ 缺漏)", re.M)
@@ -141,7 +141,7 @@ def api(cli, service, repo, path):
         done = subprocess.run([cli, "api", f"{path}{sep}per_page=100&page={page}"], cwd=repo, capture_output=True, text=True)
         if done.returncode != 0:
             print(f"查 {service} 失敗（{path}）：{done.stderr.strip()}", file=sys.stderr)
-            sys.exit(UNSUPPORTED)
+            sys.exit(FETCH_FAILED)
         batch = json.loads(done.stdout)
         items += batch
         if len(batch) < 100:
@@ -185,7 +185,7 @@ class GitLab:
 
     def comments(self, ticket):
         """一張單的留言本文，新的在前；不含系統留言。"""
-        return [n["body"].lstrip() for n in glab(self.repo, f"projects/:id/issues/{ticket}/notes?sort=desc") if not n["system"]]
+        return [n["body"] for n in glab(self.repo, f"projects/:id/issues/{ticket}/notes?sort=desc") if not n["system"]]
 
     def merged_request(self, branch):
         """這條分支已合併的 MR：(稱呼, 它的 sha)；沒有就回 None。"""
@@ -211,7 +211,7 @@ class GitHub:
 
     def comments(self, ticket):
         """一張單的留言本文，新的在前（API 回的是舊的在前）。"""
-        return [(c["body"] or "").lstrip() for c in reversed(gh(self.repo, f"repos/{{owner}}/{{repo}}/issues/{ticket}/comments"))]
+        return [c["body"] or "" for c in reversed(gh(self.repo, f"repos/{{owner}}/{{repo}}/issues/{ticket}/comments"))]
 
     def merged_request(self, branch):
         """這條分支最新合併的 PR：(稱呼, 它的 sha)；沒有就回 None。head= 不帶 {owner}: 的話 GitHub 會忽略這個條件。"""
@@ -220,7 +220,7 @@ class GitHub:
         return (f"PR #{merged['number']}", merged["head"]["sha"]) if merged else None
 
 
-REMOTES = {"gitlab-issues": GitLab, "github-issues": GitHub}
+REMOTES = {"gitlab-issues": GitLab, "github-issues": GitHub, "local-files": None}  # 每種後端都要列：漏列的不能被當成 local-files
 
 
 def issue_tickets(remote, repo, common):
@@ -232,7 +232,7 @@ def issue_tickets(remote, repo, common):
         iid = issue["id"]
         goal = issue["title"].startswith("目標：")
         branch = next((b for b in heads if b.startswith(iid + "-")), None)
-        notes = remote.comments(iid)
+        notes = [body.lstrip() for body in remote.comments(iid)]
         result = next((b for b in notes if b.startswith("## 驗收結果")), None)
         verdict, version = parse_verdict(result) if result else (None, None)
         state, flags = derive_state(bool(branch), branch in requests, verdict, version, heads.get(branch))
@@ -262,7 +262,8 @@ def setting(repo):
     common = (repo / run(["git", "rev-parse", "--git-common-dir"], repo).strip()).resolve()
     main = common.parent if common.name == ".git" else repo
     backend = backend_of(main)
-    return common, main, REMOTES[backend](repo) if backend in REMOTES else None
+    remote = REMOTES[backend]
+    return common, main, remote and remote(repo)
 
 
 def open_tickets(main, common, remote):
