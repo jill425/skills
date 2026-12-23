@@ -9,9 +9,9 @@
   tasks.py cleanup [--decisions] 已關閉的單留下的鎖檔、worktree、本機分支，各附清掉的指令；只列不刪
   tasks.py prune-decisions [--dry-run]  刪掉決策紀錄裡已關閉的單的列（回顧跑完才清，契約〈生命週期〉）
 
-「已關閉」：local-files 是 status Verified，gitlab-issues 是 issue 不在 open 清單裡。
-exit code：0 正常／1 CLAUDE.md 沒有合法的〈Task 單〉宣告／3 這個後端還沒支援，或查不到單（不輸出半套結果）。
-v1 支援 local-files 與 gitlab-issues；github-issues 照 adapter §4 手動推導。
+「已關閉」：local-files 是 status Verified，github-issues 與 gitlab-issues 是 issue 不在 open 清單裡。
+exit code：0 正常／1 CLAUDE.md 沒有合法的〈Task 單〉宣告／3 查不到單：gh 或 glab 失敗（不輸出半套結果）。
+三種後端都支援：github-issues 用 gh 取資料，gitlab-issues 用 glab。
 """
 import argparse
 import json
@@ -133,20 +133,29 @@ def local_tickets(repo, common):
     return tickets
 
 
-def glab(repo, path):
-    """GitLab API 的 GET，自動翻頁；失敗就停，不回半套結果。"""
+def api(cli, service, repo, path):
+    """`<cli> api` 的 GET，自動翻頁；失敗就停，不回半套結果，也不讀失敗時的 stdout。"""
     items, page = [], 1
     while True:
         sep = "&" if "?" in path else "?"
-        done = subprocess.run(["glab", "api", f"{path}{sep}per_page=100&page={page}"], cwd=repo, capture_output=True, text=True)
+        done = subprocess.run([cli, "api", f"{path}{sep}per_page=100&page={page}"], cwd=repo, capture_output=True, text=True)
         if done.returncode != 0:
-            print(f"查 GitLab 失敗（{path}）：{done.stderr.strip()}", file=sys.stderr)
+            print(f"查 {service} 失敗（{path}）：{done.stderr.strip()}", file=sys.stderr)
             sys.exit(UNSUPPORTED)
         batch = json.loads(done.stdout)
         items += batch
         if len(batch) < 100:
             return items
         page += 1
+
+
+def glab(repo, path):
+    return api("glab", "GitLab", repo, path)
+
+
+def gh(repo, path):
+    """path 用 repos/{owner}/{repo}/… 的佔位寫法，由 gh 從專案的 remote 解析。"""
+    return api("gh", "GitHub", repo, path)
 
 
 def branch_heads(repo):
@@ -184,7 +193,34 @@ class GitLab:
         return (f"MR !{merged[0]['iid']}", merged[0].get("sha")) if merged else None
 
 
-REMOTES = {"gitlab-issues": GitLab}
+class GitHub:
+    """github-issues 的資料：用 gh 取，轉成 issue 後端共用的形狀。"""
+    request = "PR"
+
+    def __init__(self, repo):
+        self.repo = repo
+
+    def issues(self):
+        """開著的 issue：[{id, title, body}]。這個端點會混入 PR，帶 pull_request 欄位的不算。"""
+        return [{"id": str(i["number"]), "title": i["title"], "body": i.get("body")}
+                for i in gh(self.repo, "repos/{owner}/{repo}/issues?state=open") if "pull_request" not in i]
+
+    def request_branches(self):
+        """有開著的 PR 的分支名。"""
+        return {p["head"]["ref"] for p in gh(self.repo, "repos/{owner}/{repo}/pulls?state=open")}
+
+    def comments(self, ticket):
+        """一張單的留言本文，新的在前（API 回的是舊的在前）。"""
+        return [(c["body"] or "").lstrip() for c in reversed(gh(self.repo, f"repos/{{owner}}/{{repo}}/issues/{ticket}/comments"))]
+
+    def merged_request(self, branch):
+        """這條分支最新合併的 PR：(稱呼, 它的 sha)；沒有就回 None。head= 不帶 {owner}: 的話 GitHub 會忽略這個條件。"""
+        closed = gh(self.repo, f"repos/{{owner}}/{{repo}}/pulls?state=closed&head={{owner}}:{urllib.parse.quote(branch, safe='')}")
+        merged = max((p for p in closed if p["merged_at"]), key=lambda p: p["merged_at"], default=None)
+        return (f"PR #{merged['number']}", merged["head"]["sha"]) if merged else None
+
+
+REMOTES = {"gitlab-issues": GitLab, "github-issues": GitHub}
 
 
 def issue_tickets(remote, repo, common):
@@ -222,13 +258,10 @@ def with_startable(tickets, closed):
 
 
 def setting(repo):
-    """(git 的共用目錄, 主目錄, remote)；remote 是 issue 後端的資料來源，local-files 是 None。後端還沒支援就停。"""
+    """(git 的共用目錄, 主目錄, remote)；remote 是 issue 後端的資料來源，local-files 是 None。"""
     common = (repo / run(["git", "rev-parse", "--git-common-dir"], repo).strip()).resolve()
     main = common.parent if common.name == ".git" else repo
     backend = backend_of(main)
-    if backend != "local-files" and backend not in REMOTES:
-        print(f"tasks.py 還沒支援 {backend}：照 adapter §4 手動推導。", file=sys.stderr)
-        sys.exit(UNSUPPORTED)
     return common, main, REMOTES[backend](repo) if backend in REMOTES else None
 
 
