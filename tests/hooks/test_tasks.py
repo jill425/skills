@@ -349,7 +349,7 @@ def test_github_list_reads_the_second_page_and_leaves_out_pull_requests(github):
 
 
 def test_github_list_follows_the_last_of_two_verdicts(github):
-    issues = {1: ("先過，後來沒過", "", [PASSED, "## 執行備註\n\n改了做法。\n", FAILED]), 2: ("先沒過，後來過了", "", [FAILED, PASSED])}
+    issues = {1: ("先過，後來沒過", "", [PASSED, "## 執行備註\n\n改了做法。\n", "\n\n" + FAILED]), 2: ("先沒過，後來過了", "", [FAILED, PASSED])}  # 開頭的空行不影響判讀
     code, out, _ = github(github_answers(issues), "list")
     assert code == 0
     assert row(out, 1).startswith("| #1 | 修正重做 |") and row(out, 2).startswith("| #2 | 完成 |")
