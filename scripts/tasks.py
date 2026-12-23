@@ -158,24 +158,54 @@ def branch_heads(repo):
     return heads
 
 
-def gitlab_tickets(repo, common):
+class GitLab:
+    """gitlab-issues 的資料：用 glab 取，轉成 issue 後端共用的形狀。"""
+    request = "MR"
+
+    def __init__(self, repo):
+        self.repo = repo
+
+    def issues(self):
+        """開著的 issue：[{id, title, body}]。"""
+        return [{"id": str(i["iid"]), "title": i["title"], "body": i.get("description")}
+                for i in glab(self.repo, "projects/:id/issues?state=opened")]
+
+    def request_branches(self):
+        """有開著的 MR 的分支名。"""
+        return {m["source_branch"] for m in glab(self.repo, "projects/:id/merge_requests?state=opened")}
+
+    def comments(self, ticket):
+        """一張單的留言本文，新的在前；不含系統留言。"""
+        return [n["body"].lstrip() for n in glab(self.repo, f"projects/:id/issues/{ticket}/notes?sort=desc") if not n["system"]]
+
+    def merged_request(self, branch):
+        """這條分支已合併的 MR：(稱呼, 它的 sha)；沒有就回 None。"""
+        merged = glab(self.repo, f"projects/:id/merge_requests?state=merged&source_branch={urllib.parse.quote(branch, safe='')}")
+        return (f"MR !{merged[0]['iid']}", merged[0].get("sha")) if merged else None
+
+
+REMOTES = {"gitlab-issues": GitLab}
+
+
+def issue_tickets(remote, repo, common):
+    """issue 後端的單：資料從 remote 取，狀態照 adapter §4 推導。"""
     heads = branch_heads(repo)
-    requests = {m["source_branch"] for m in glab(repo, "projects/:id/merge_requests?state=opened")}
+    requests = remote.request_branches()
     tickets = []
-    for issue in glab(repo, "projects/:id/issues?state=opened"):
-        iid = str(issue["iid"])
+    for issue in remote.issues():
+        iid = issue["id"]
         goal = issue["title"].startswith("目標：")
         branch = next((b for b in heads if b.startswith(iid + "-")), None)
-        notes = [n["body"].lstrip() for n in glab(repo, f"projects/:id/issues/{iid}/notes?sort=desc") if not n["system"]]
+        notes = remote.comments(iid)
         result = next((b for b in notes if b.startswith("## 驗收結果")), None)
         verdict, version = parse_verdict(result) if result else (None, None)
         state, flags = derive_state(bool(branch), branch in requests, verdict, version, heads.get(branch))
         flags += stuck_flags(state, any(b.startswith("## 執行備註：續做錨點") for b in notes))
         if goal:
             state, flags = "待辦", ["目標單"]
-        elif state == "完成" and waits_for_deploy(issue.get("description")) and not any(b.startswith("## 部署後確認") for b in notes):
+        elif state == "完成" and waits_for_deploy(issue["body"]) and not any(b.startswith("## 部署後確認") for b in notes):
             flags.append("待部署後確認")
-        tickets.append({"id": iid, "title": issue["title"], "state": state, "deps": depends_on(issue.get("description")),
+        tickets.append({"id": iid, "title": issue["title"], "state": state, "deps": depends_on(issue["body"]),
                         "flags": flags, "goal": goal, "lock": lock_of(common, iid), "closed": False})
     return sorted(tickets, key=lambda t: int(t["id"]))
 
@@ -192,29 +222,29 @@ def with_startable(tickets, closed):
 
 
 def setting(repo):
-    """(git 的共用目錄, 主目錄, 後端)；後端還沒支援就停。"""
+    """(git 的共用目錄, 主目錄, remote)；remote 是 issue 後端的資料來源，local-files 是 None。後端還沒支援就停。"""
     common = (repo / run(["git", "rev-parse", "--git-common-dir"], repo).strip()).resolve()
     main = common.parent if common.name == ".git" else repo
     backend = backend_of(main)
-    if backend not in ("local-files", "gitlab-issues"):
+    if backend != "local-files" and backend not in REMOTES:
         print(f"tasks.py 還沒支援 {backend}：照 adapter §4 手動推導。", file=sys.stderr)
         sys.exit(UNSUPPORTED)
-    return common, main, backend
+    return common, main, REMOTES[backend](repo) if backend in REMOTES else None
 
 
-def open_tickets(repo, main, common, backend):
+def open_tickets(main, common, remote):
     """還沒關閉的單號。"""
-    if backend == "local-files":
+    if not remote:
         return {t["id"] for t in local_tickets(main, common) if not t["closed"]}
-    return {str(i["iid"]) for i in glab(repo, "projects/:id/issues?state=opened")}
+    return {i["id"] for i in remote.issues()}
 
 
 def cmd_list(repo, args):
-    common, main, backend = setting(repo)
-    if backend == "local-files":
+    common, main, remote = setting(repo)
+    if not remote:
         tickets = with_startable(local_tickets(main, common), lambda _id: False)
     else:
-        tickets = with_startable(gitlab_tickets(repo, common), lambda _id: True)
+        tickets = with_startable(issue_tickets(remote, repo, common), lambda _id: True)
     print("| 單號 | 狀態 | 可開工 | 相依 | 鎖 | 標記 | 標題 |\n|---|---|---|---|---|---|---|")
     for t in tickets:
         if t["closed"] and not t["flags"] and not args.all:
@@ -243,9 +273,8 @@ def ticket_of(name):
 
 
 def cmd_cleanup(repo, args):
-    common, main, backend = setting(repo)
-    open_ids = open_tickets(repo, main, common, backend)
-    gitlab = backend == "gitlab-issues"
+    common, main, remote = setting(repo)
+    open_ids = open_tickets(main, common, remote)
     temp = [d.rstrip("/") + "/" for d in ("/tmp", "/private/tmp", os.path.realpath(tempfile.gettempdir()))]
     lines = []
     for lock in sorted((common / "jill425").glob("task-*.lock")):
@@ -259,22 +288,22 @@ def cmd_cleanup(repo, args):
             lines.append(f"worktree {path}（目錄已不在）：`git worktree prune`")
         elif any(path.startswith(t) for t in temp):
             lines.append(f"暫存 worktree {path}（先確認沒有 session 還在用）：`git worktree remove --force {path}`")
-        elif gitlab and ticket and ticket not in open_ids:
+        elif remote and ticket and ticket not in open_ids:
             dirty = "；⚠ 有沒 commit 的改動，先看過" if run(["git", "status", "--porcelain"], path, check=False).strip() else ""
             lines.append(f"worktree {path}（#{ticket} 已關閉{dirty}）：`git worktree remove {path}`")
-    if gitlab:
+    if remote:
         for branch, tip in branch_heads(repo).items():
             ticket = ticket_of(branch)
             local = run(["git", "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"], repo, check=False).strip()
             if not ticket or ticket in open_ids or not local:
                 continue
-            merged = glab(repo, f"projects/:id/merge_requests?state=merged&source_branch={urllib.parse.quote(branch, safe='')}")
-            if merged and same_commit(merged[0].get("sha"), tip):
-                note = f"MR !{merged[0]['iid']} 已合併，本機與它相同"
+            merged = remote.merged_request(branch)
+            if merged and same_commit(merged[1], tip):
+                note = f"{merged[0]} 已合併，本機與它相同"
             elif merged:
-                note = f"⚠ MR !{merged[0]['iid']} 已合併，但本機的 commit 跟它不同，先看過"
+                note = f"⚠ {merged[0]} 已合併，但本機的 commit 跟它不同，先看過"
             else:
-                note = "⚠ 找不到已合併的 MR，先看過"
+                note = f"⚠ 找不到已合併的 {remote.request}，先看過"
             lines.append(f"本機分支 {branch}（#{ticket} 已關閉；{note}）：`git branch -D {branch}`")
     log = common / "jill425" / "decisions.tsv"
     if args.decisions and log.exists():
@@ -297,13 +326,13 @@ def kept_rows(log, open_ids):
 
 
 def cmd_prune(repo, args):
-    common, main, backend = setting(repo)
+    common, main, remote = setting(repo)
     log = common / "jill425" / "decisions.tsv"
     if not log.exists():
         print(f"沒有決策紀錄：{log}")
         return
     rows = log.read_text().splitlines()
-    kept = kept_rows(log, open_tickets(repo, main, common, backend))
+    kept = kept_rows(log, open_tickets(main, common, remote))
     gone = sorted({i for r in rows[1:] if r not in kept for i in ticket_ids(r)}, key=int)
     print(f"{'會刪' if args.dry_run else '刪掉'} {len(rows) - 1 - len(kept)} 列（單 {'、'.join('#' + i for i in gone) or '無'}），留 {len(kept)} 列：{log}")
     if not args.dry_run and len(kept) < len(rows) - 1:
