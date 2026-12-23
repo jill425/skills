@@ -362,7 +362,7 @@ issue 開在專案自己的 repo。
 | `scripts/verify-tdd.py` | 反向驗證（pytest） |
 | `scripts/log-decision.sh` | 寫一行決策紀錄 |
 | `scripts/task-lock.sh` | 單的鎖檔。避免兩個 session 同時做同一張單。 |
-| `scripts/tasks.py` | 列出每張單的狀態（`list`）、可以清的東西（`cleanup`）、清決策紀錄（`prune-decisions`）。支援 `local-files` 與 `gitlab-issues`。 |
+| `scripts/tasks.py` | 列出每張單的狀態（`list`）、可以清的東西（`cleanup`）、清決策紀錄（`prune-decisions`）。三種後端都支援。 |
 | `hooks/` | 四個自動檢查的腳本：`commit-check.sh`、`guard.sh`、`agent-name-check.sh`、`executor-stop-check.sh` |
 | `GLOSSARY.md` | 用詞 |
 | `docs/adr/` | 設計決定的紀錄 |

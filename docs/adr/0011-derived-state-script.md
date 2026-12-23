@@ -10,7 +10,7 @@ issue 後端不設狀態欄位，狀態從分支、PR／MR 與最新一則驗收
 
 ## 決定
 
-- `scripts/tasks.py list` 照 adapter §4 推導每張單的狀態、能不能開工、相依與鎖。v1 支援 local-files 與 gitlab-issues。
+- `scripts/tasks.py list` 照 adapter §4 推導每張單的狀態、能不能開工、相依與鎖。三種後端都支援。
 - 驗收結果開頭記驗收版本（驗收時分支 HEAD 的 sha）。最新的驗收結果未過、而分支已經不在那個版本，就是待測。
 - `scripts/tasks.py cleanup` 列出已關閉的單留下的東西，各附清掉的指令；它自己不刪。決策紀錄的列由 `prune-decisions` 清，時機是回顧跑完之後。
 
@@ -19,5 +19,5 @@ issue 後端不設狀態欄位，狀態從分支、PR／MR 與最新一則驗收
 - 驗收版本只用來分辨「未過之後有沒有新 commit」。完成之後分支又動過時只加標記、不改狀態：rebase 與併入整合分支也會換 sha，照 sha 判斷會讓每次 rebase 都變回待測。
 - 清理只列不刪，是因為腳本自己刪分支、移 worktree 不會經過 `hooks/guard.sh`，等於繞過 invariant 4。列出來的指令由人或 agent 一條一條跑，刪分支那幾條照常會被攔下來問。
 - 決策紀錄是 plugin 自己的本機檔，不屬於 invariant 4，所以 `prune-decisions` 直接改檔；查不到哪些單還開著時不動它。
-- github-issues 沒有可以實測的專案，這版不支援，腳本回結束碼 3，各角色照 adapter §4 手動推導。
+- github-issues 一開始沒有可以實測的專案，第一版不支援。這個 repo 自己的單改放 GitHub issue 之後補上（#4）。
 - 驗收結果的判讀靠格式（判定那一段有沒有沒勾的 checkbox）。驗收者不照格式寫時，腳本標「驗收標準需人工確認」，不猜。
