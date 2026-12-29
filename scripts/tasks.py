@@ -6,6 +6,7 @@
 用法（在專案目錄或它的 worktree 裡跑）：
   tasks.py list [--all]          每張單的狀態、能不能開工、相依、鎖與標記；預設不列沒有標記的完成單。
                                  還沒開工卻有續做錨點的單標「卡住」，不列為可開工
+                                 帶 proposal 標籤的 issue 標「提案單」，不列為可開工：先用 jill425:proposal-review 審
   tasks.py cleanup [--decisions] 已關閉的單留下的鎖檔、worktree、本機分支，各附清掉的指令；只列不刪
   tasks.py prune-decisions [--dry-run]  刪掉決策紀錄裡已關閉的單的列（回顧跑完才清，契約〈生命週期〉）
 
@@ -31,6 +32,7 @@ SECTION_END = re.compile(r"^\*\*(單上沒要求的 code|部署後確認|⚠ 缺
 VERSION = re.compile(r"驗收(?:版本|的 commit)\**[:：]?\s*`?([0-9a-f]{7,40})")
 POST_DEPLOY = re.compile(r"〔部署後〕|〔部署前，人工〕")
 BACKENDS = ("github-issues", "gitlab-issues", "local-files")
+PROPOSAL_LABEL = "proposal"
 
 
 def run(args, cwd, check=True):
@@ -129,7 +131,8 @@ def local_tickets(repo, common):
         flags = (["目標單"] if goal else []) + (["待部署後確認"] if state == "完成" and f["post_deploy"] else [])
         flags += stuck_flags(state, f["anchor"])
         tickets.append({"id": f.get("id", "?"), "title": f.get("title", ""), "state": state, "deps": f["dependencies"],
-                        "flags": flags, "goal": goal, "lock": lock_of(common, f.get("id", "?")), "closed": state == "完成"})
+                        "flags": flags, "goal": goal, "proposal": False, "lock": lock_of(common, f.get("id", "?")),
+                        "closed": state == "完成"})
     return tickets
 
 
@@ -175,8 +178,9 @@ class GitLab:
         self.repo = repo
 
     def issues(self):
-        """開著的 issue：[{id, title, body}]。"""
-        return [{"id": str(i["iid"]), "title": i["title"], "body": i.get("description")}
+        """開著的 issue：[{id, title, body, proposal}]。"""
+        return [{"id": str(i["iid"]), "title": i["title"], "body": i.get("description"),
+                 "proposal": PROPOSAL_LABEL in (i.get("labels") or [])}
                 for i in glab(self.repo, "projects/:id/issues?state=opened")]
 
     def request_branches(self):
@@ -201,8 +205,9 @@ class GitHub:
         self.repo = repo
 
     def issues(self):
-        """開著的 issue：[{id, title, body}]。這個端點會混入 PR，帶 pull_request 欄位的不算。"""
-        return [{"id": str(i["number"]), "title": i["title"], "body": i.get("body")}
+        """開著的 issue：[{id, title, body, proposal}]。這個端點會混入 PR，帶 pull_request 欄位的不算。"""
+        return [{"id": str(i["number"]), "title": i["title"], "body": i.get("body"),
+                 "proposal": any(label["name"] == PROPOSAL_LABEL for label in i.get("labels") or [])}
                 for i in gh(self.repo, "repos/{owner}/{repo}/issues?state=open") if "pull_request" not in i]
 
     def request_branches(self):
@@ -239,20 +244,22 @@ def issue_tickets(remote, repo, common):
         flags += stuck_flags(state, any(b.startswith("## 執行備註：續做錨點") for b in notes))
         if goal:
             state, flags = "待辦", ["目標單"]
+        elif issue["proposal"]:
+            state, flags = "待辦", ["提案單"]
         elif state == "完成" and waits_for_deploy(issue["body"]) and not any(b.startswith("## 部署後確認") for b in notes):
             flags.append("待部署後確認")
         tickets.append({"id": iid, "title": issue["title"], "state": state, "deps": depends_on(issue["body"]),
-                        "flags": flags, "goal": goal, "lock": lock_of(common, iid), "closed": False})
+                        "flags": flags, "goal": goal, "proposal": issue["proposal"], "lock": lock_of(common, iid), "closed": False})
     return sorted(tickets, key=lambda t: int(t["id"]))
 
 
 def with_startable(tickets, closed):
-    """可開工：待辦或修正重做、不是目標單、相依的單都已完成或已關閉。closed(id) 回答清單外的單。"""
+    """可開工：待辦或修正重做、不是目標單也不是提案單、相依的單都已完成或已關閉。closed(id) 回答清單外的單。"""
     state = {t["id"]: t["state"] for t in tickets}
     for t in tickets:
         waiting = [d for d in t["deps"] if state.get(d, "完成" if closed(d) else "?") != "完成"]
         stuck = any(f.startswith("卡住") for f in t["flags"])
-        t["startable"] = t["state"] in ("待辦", "修正重做") and not t["goal"] and not waiting and not stuck
+        t["startable"] = t["state"] in ("待辦", "修正重做") and not t["goal"] and not t["proposal"] and not waiting and not stuck
         t["waiting"] = waiting
     return tickets
 

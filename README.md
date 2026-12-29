@@ -329,6 +329,7 @@ issue 開在專案自己的 repo。
 | `/jill425:task-start` | 入口。依專案現況與你的話選模式。只能手動叫用。 |
 | `/jill425:project-init` | 用問答建立專案的 `CLAUDE.md`、README、路線圖、架構文件 |
 | `/jill425:task-plan` | 釐清需求，照契約開 task 單 |
+| `/jill425:proposal-review` | 審別的單位提的提案單（帶 `proposal` 標籤的 issue）。對照專案的規則與前例，寫出評估與回覆草稿；採用的部分交給 `task-plan` 開單。 |
 | `/jill425:code-debug` | 修 bug 的入口。重現、找根因、提出修法，問過你才改。 |
 | `/jill425:task-dev` | 把一張單做到完成 |
 | `/jill425:task-pair` | 邊做邊看。你每輪看過說「可以」才 commit，收工時才開單。 |

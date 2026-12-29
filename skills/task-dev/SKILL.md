@@ -15,7 +15,7 @@ description: 開發一張 task 單到完成：使用者要做、繼續或修正�
 ## 步驟
 
 1. **對錨與切片**：先上鎖：跑 `${CLAUDE_PLUGIN_ROOT}/scripts/task-lock.sh acquire <id>`；結束碼 1 表示另一個 session 正在做這張單：照〈交回〉回報，結果寫「等待決定」，「等待決定：」那一行寫誰持有鎖（腳本印出的那一列），然後停下，鎖留給它。之後每次 commit 後跑 `task-lock.sh touch <id>`，交回或中途停下時跑 `task-lock.sh release <id>`。
-   指定的單是目標單（`${CLAUDE_PLUGIN_ROOT}/contract/ticket-kinds.md`〈目標〉）時不做：釋放鎖檔（`task-lock.sh release`），告訴使用者目標單由 `jill425:task-multi-run` 處理。
+   指定的單是目標單（`${CLAUDE_PLUGIN_ROOT}/contract/ticket-kinds.md`〈目標〉）時不做：釋放鎖檔（`task-lock.sh release`），告訴使用者目標單由 `jill425:task-multi-run` 處理。指定的 issue 帶 `proposal` 標籤（提案單）時也不做：釋放鎖檔；使用者在場時改用 `jill425:proposal-review`，無人值守時回報這張要先審。
    讀該單全文與所有既有記錄；單有續做錨點就從它寫的下一步接著做。相依的前一張已完成但還沒合併時，照 adapter §5 從它的分支開工。照 adapter 把單標為「執行中」，記下這時的 `git status --porcelain`：已經列在裡面的檔不屬於這張單。
    接著讀這張單會動到的 code 與現有測試，**以 code 為準**（invariant 6）：跟單上的背景或做法對不上時，記一筆〈推翻假設〉，照實際的 code 做。要改的地方超出單上的檔次時，照契約〈檔次〉升級。
    把單切成幾個**切片**，每個切片做完都能實際跑起來看到結果。

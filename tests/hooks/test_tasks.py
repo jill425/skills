@@ -337,6 +337,24 @@ def test_lists_github_issues_in_the_same_table(github):
         "| #7 | 待辦 |  |  |  | 目標單 | 目標：測試保持全綠 |"]
 
 
+@pytest.mark.parametrize("backend,cli", [("gitlab-issues", "glab"), ("github-issues", "gh")])
+def test_an_issue_labelled_proposal_is_listed_as_a_proposal_and_cannot_start(tmp_path, backend, cli):
+    """帶 proposal 標籤的 issue 是別的單位提的提案單：列出來、標「提案單」、不列為可開工；別的標籤不影響。"""
+    site = issue_site(tmp_path.resolve(), backend, cli)
+    if cli == "gh":
+        answers = github_answers({1: ("一般的單", "", []), 2: ("別的單位提的需求", "", [])})
+        answers[GH_ISSUES][0]["labels"] = [{"name": "bug"}]
+        answers[GH_ISSUES][1]["labels"] = [{"name": "bug"}, {"name": "proposal"}]
+    else:
+        answers = {"projects/:id/issues?state=opened": [{"iid": 1, "title": "一般的單", "description": "", "labels": ["bug"]},
+                                                         {"iid": 2, "title": "別的單位提的需求", "description": "", "labels": ["bug", "proposal"]}],
+                   "projects/:id/merge_requests?state=opened": [],
+                   "projects/:id/issues/1/notes?sort=desc": [], "projects/:id/issues/2/notes?sort=desc": []}
+    code, out, err = site(answers, "list")
+    assert (code, err) == (0, "")
+    assert out.splitlines()[2:] == ["| #1 | 待辦 | 是 |  |  |  | 一般的單 |", "| #2 | 待辦 |  |  |  | 提案單 | 別的單位提的需求 |"]
+
+
 def test_github_list_reads_the_second_page_and_leaves_out_pull_requests(github):
     pulls = [{"number": n, "title": "一個 PR", "body": "", "pull_request": {}} for n in range(101, 199)]
     answers = github_answers({1: ("第一頁的單", "", []), 2: ("第一頁最後一筆", "", []), 250: ("第二頁的單", "", [])})
