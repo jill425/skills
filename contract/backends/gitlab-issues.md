@@ -67,6 +67,7 @@ glab issue note <iid> -m "## 驗收結果
 | 修正重做 | 最新的驗收結果 comment 判定未過，分支還停在它記的驗收版本——在同一條分支繼續修 |
 | 完成 | 最新的驗收結果 comment 標明「完成」；MR merge 後 issue 自動 close（要等部署後確認才關的單見 §6） |
 | 目標單 | 標題前綴「目標：」；open 期間都在待辦，不開分支、不派執行者，由 `jill425:task-multi-run` 處理；使用者手動 close 即完成，不需驗收結果 |
+| 提案單 | issue 帶 `proposal` 標籤：別的單位提的需求，不是單。不開分支、不派執行者；先用 `jill425:proposal-review` 審，採用的部分另開單 |
 
 **現在在做哪一張，看所在 worktree 的分支名帶的 iid**（`git branch --show-current`）。
 

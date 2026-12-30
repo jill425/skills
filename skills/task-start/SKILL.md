@@ -12,7 +12,7 @@ disable-model-invocation: true
 
 - **專案規則**：專案根目錄有沒有 `CLAUDE.md`，裡面有沒有測試指令或 DoD。
 - **task 後端**：照契約〈Task 後端〉看專案 `CLAUDE.md` 有沒有〈Task 單〉一節。沒有就先不查待辦，後續的 skill 會問 task 放在哪。
-- **待辦**：有宣告時，跑 `${CLAUDE_PLUGIN_ROOT}/scripts/tasks.py list` 列出待辦、執行中、修正重做的單（它不支援的後端照 adapter 列；契約：`${CLAUDE_PLUGIN_ROOT}/contract/task-contract.md`）；目標單另列，不算可做的單。
+- **待辦**：有宣告時，跑 `${CLAUDE_PLUGIN_ROOT}/scripts/tasks.py list` 列出待辦、執行中、修正重做的單（它不支援的後端照 adapter 列；契約：`${CLAUDE_PLUGIN_ROOT}/contract/task-contract.md`）；目標單與提案單（帶 `proposal` 標籤的 issue）另列，不算可做的單。
 
 ## 2. 定模式
 
@@ -33,6 +33,7 @@ disable-model-invocation: true
 | 起新專案 | 專案還沒有規則 | 沒有專案 `CLAUDE.md`，或使用者說要開新專案、設定專案規則 | `jill425:project-init` |
 | 修 bug | bug，還沒有單 | 描述**現在的行為不對**：錯誤訊息、stack trace、「壞了」「跟預期不同」「以前可以」 | `jill425:code-debug`；使用者明說先開單，或沒有人在場時，交給 `jill425:task-plan` 開 bug 類單 |
 | 開發需求 | 需求 | 描述**想要新的或不同的行為** | `jill425:task-plan` |
+| 開發需求 | 別的單位提的需求 | 指名的 issue 帶 `proposal` 標籤，或要評估、回覆別的單位提的需求或 API 提案 | `jill425:proposal-review`；審完、使用者說要開單時由它交給 `jill425:task-plan` |
 | 開發需求 | 調查、比較、效能 | 要找原因、評估可不可行、比較幾種做法、讓某個數字變好 | `jill425:task-plan`，開調查、原型或效能單 |
 | 開發需求 | 維持一個狀態 | 「讓 X 保持／維持在 Y」：測試一直全綠、錯誤數不超過 N | `jill425:task-plan`，開目標單 |
 | 邊做邊看 | 邊做邊看 | 使用者要一輪說一個需求、每輪自己看過才 commit，最後才開單 | `jill425:task-pair` |

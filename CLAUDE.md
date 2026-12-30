@@ -24,6 +24,7 @@
   | `code` | 一段 code、一份 diff 或一個 bug | `code-how`、`code-debug` |
   | `project` | 專案層級的設定與工具 | `project-init` |
   | `doc` | 產出的文件 | `doc-arch` |
+  | `proposal` | 別的單位提的提案單 | `proposal-review` |
   | `rule`、`text`、`slice` | 一條規則、一段文字、一個切片 | `rule-enforce`、`text-polish`、`slice-check` |
 
 - **第二段是動作**：做一件事的用動詞原形（`plan`、`attack`）；回答一個問題的用疑問詞（`how`、`why`）；產出一種東西的用它的種類（`arch`、`impact`）。
